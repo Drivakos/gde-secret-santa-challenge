@@ -22,9 +22,10 @@ import { alertClass, btn, eyebrowClass, fieldClass, labelClass, pinePanelClass }
 import { GiftCard } from './GiftCard';
 import { Stocking, VaultDial } from './illustrations';
 import {
-  getCachedThumbnailForGift,
+  giftPhoto,
+  isGiftPhotoLoading,
   MarketplaceLinks,
-  useMarketplaceSearch,
+  type MarketplaceSearch,
 } from './MarketplaceLinks';
 import { ShoppingList } from './ShoppingList';
 import { WrappingTimer } from './WrappingTimer';
@@ -73,6 +74,8 @@ interface GiftVaultProps {
   onDeleteRecipient: (id: string, linkedGiftIds: string[]) => Promise<void>;
   onFindGiftsFor: (recipient: RecipientRecord) => void;
   onPrintTag: (recipientName: string, message: string) => void;
+  /** Shared with the Matchmaker so photos and listings are fetched once. */
+  marketplaceSearch: MarketplaceSearch;
 }
 
 export function GiftVault({
@@ -93,6 +96,7 @@ export function GiftVault({
   onDeleteRecipient,
   onFindGiftsFor,
   onPrintTag,
+  marketplaceSearch,
 }: GiftVaultProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'bought'>('all');
   const [expandedTags, setExpandedTags] = useState<Record<string, boolean>>({});
@@ -106,7 +110,6 @@ export function GiftVault({
   const [busyGiftId, setBusyGiftId] = useState<string | null>(null);
   const [savingDraftKey, setSavingDraftKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const marketplaceSearch = useMarketplaceSearch();
   const { prefetchItems } = marketplaceSearch;
 
   // Fetch photos for exactly the gifts the current filters show (titles already cached cost nothing).
@@ -121,6 +124,7 @@ export function GiftVault({
       for (const g of stored) {
         if (statusFilter === 'bought' && !g.bought) continue;
         if (statusFilter === 'pending' && g.bought) continue;
+        if (g.photoUrl) continue;
         items.push({ title: g.title, maxPriceEur: person.budget });
       }
       if (stored.length > 0 || statusFilter === 'bought') continue;
@@ -128,6 +132,7 @@ export function GiftVault({
         draftsByPerson[`id:${person.id}`] ||
         draftsByPerson[`name:${person.name.trim().toLowerCase()}`];
       for (const dg of draft?.gifts ?? []) {
+        if (dg.photoUrl) continue;
         items.push({ title: dg.title, maxPriceEur: person.budget });
       }
     }
@@ -613,10 +618,8 @@ export function GiftVault({
                           gift={draftGift}
                           status="draft"
                           size="md"
-                          photoUrl={getCachedThumbnailForGift(marketplaceSearch.cache, draftGift.title)}
-                          photoLoading={Boolean(
-                            marketplaceSearch.prefetchingKeys[draftGift.title.trim().toLowerCase()]
-                          )}
+                          photoUrl={giftPhoto(draftGift, marketplaceSearch.cache)}
+                          photoLoading={isGiftPhotoLoading(draftGift, marketplaceSearch.prefetchingKeys)}
                           tag={{
                             expanded: Boolean(expandedTags[draftKey]),
                             onToggle: () =>
@@ -687,10 +690,8 @@ export function GiftVault({
                           gift={gift}
                           status={gift.bought ? 'bought' : 'saved'}
                           size="md"
-                          photoUrl={getCachedThumbnailForGift(marketplaceSearch.cache, gift.title)}
-                          photoLoading={Boolean(
-                            marketplaceSearch.prefetchingKeys[gift.title.trim().toLowerCase()]
-                          )}
+                          photoUrl={giftPhoto(gift, marketplaceSearch.cache)}
+                          photoLoading={isGiftPhotoLoading(gift, marketplaceSearch.prefetchingKeys)}
                           tag={{
                             expanded: Boolean(expandedTags[gift.id]),
                             onToggle: () =>

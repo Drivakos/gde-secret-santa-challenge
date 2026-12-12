@@ -31,6 +31,8 @@ import {
 } from './components/illustrations';
 import {
   getCachedThumbnailForGift,
+  giftPhoto,
+  isGiftPhotoLoading,
   MarketplaceLinks,
   useMarketplaceSearch,
 } from './components/MarketplaceLinks';
@@ -48,6 +50,8 @@ import {
   deleteSavedGiftsBatch,
   saveGiftForRecipient,
   saveGiftsBatchForRecipient,
+  cleanPhotoUrl,
+  setSavedGiftPhoto,
   subscribeToRecipients,
   subscribeToSavedGifts,
   toggleGiftBought,
@@ -250,12 +254,13 @@ export default function App() {
     const itemsToPrefetch: Array<{ title: string; maxPriceEur?: number }> = [];
     if (result?.gifts) {
       for (const g of result.gifts) {
+        if (g.photoUrl) continue;
         itemsToPrefetch.push({ title: g.title, maxPriceEur: lastSubmittedBudget });
       }
     }
     if (selectedRecipientId) {
       for (const sg of savedGifts) {
-        if (sg.recipientId === selectedRecipientId) {
+        if (sg.recipientId === selectedRecipientId && !sg.photoUrl) {
           itemsToPrefetch.push({ title: sg.title, maxPriceEur: sg.estimatedPriceEur });
         }
       }
@@ -263,6 +268,66 @@ export default function App() {
     if (itemsToPrefetch.length === 0) return;
     void prefetchItems(itemsToPrefetch);
   }, [lastSubmittedBudget, prefetchItems, result?.gifts, savedGifts, selectedRecipientId, user?.uid]);
+
+  // Saved-gift ids whose photo write was already tried this session (old rules reject it; try once).
+  const photoWriteTriedRef = useRef<Set<string>>(new Set());
+
+  // Once a search finds a matching photo, store it on the recommendation itself: drafts and the
+  // current result in localStorage, saved gifts in Firestore. Stored photos are never searched again.
+  useEffect(() => {
+    const { cache } = marketplaceSearch;
+    const matchFor = (gift: GiftIdea) =>
+      gift.photoUrl ? null : cleanPhotoUrl(getCachedThumbnailForGift(cache, gift.title));
+    const withPhotos = (gifts: GiftIdea[]) => {
+      let changed = false;
+      const next = gifts.map((g) => {
+        const url = matchFor(g);
+        if (!url) return g;
+        changed = true;
+        return { ...g, photoUrl: url };
+      });
+      return changed ? next : null;
+    };
+
+    setResult((prev) => {
+      if (!prev) return prev;
+      const gifts = withPhotos(prev.gifts);
+      return gifts ? { ...prev, gifts } : prev;
+    });
+
+    setDraftsByPerson((prev) => {
+      let changed = false;
+      const next: Record<string, DraftSession> = {};
+      for (const [key, draft] of Object.entries(prev)) {
+        const gifts = withPhotos(draft.gifts);
+        next[key] = gifts ? { ...draft, gifts } : draft;
+        if (gifts) changed = true;
+      }
+      if (!changed) return prev;
+      writeDraftsToStorage(user?.uid, next);
+      return next;
+    });
+
+    if (!user) return;
+    const knownByTitle = new Map<string, string>();
+    for (const draft of Object.values(draftsByPerson)) {
+      for (const g of draft.gifts) {
+        if (g.photoUrl) knownByTitle.set(g.title.trim().toLowerCase(), g.photoUrl);
+      }
+    }
+    for (const g of result?.gifts ?? []) {
+      if (g.photoUrl) knownByTitle.set(g.title.trim().toLowerCase(), g.photoUrl);
+    }
+    for (const sg of savedGifts) {
+      if (sg.photoUrl || photoWriteTriedRef.current.has(sg.id)) continue;
+      const url = matchFor(sg) ?? knownByTitle.get(sg.title.trim().toLowerCase()) ?? null;
+      if (!url) continue;
+      photoWriteTriedRef.current.add(sg.id);
+      void setSavedGiftPhoto(sg.id, url).catch(() => {
+        // Rules without photoUrl reject this; the gift stays saved and shows the icon.
+      });
+    }
+  }, [draftsByPerson, marketplaceSearch.cache, result?.gifts, savedGifts, user]);
 
   function applyDraftSession(draft: DraftSession) {
     setSelectedRecipientId(draft.recipientId);
@@ -1231,10 +1296,8 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                         title={sg.title}
                         shape={sg.wrappingShape}
                         size="sm"
-                        cachedPhotoUrl={getCachedThumbnailForGift(marketplaceSearch.cache, sg.title)}
-                        isLoading={Boolean(
-                          marketplaceSearch.prefetchingKeys[sg.title.trim().toLowerCase()]
-                        )}
+                        cachedPhotoUrl={giftPhoto(sg, marketplaceSearch.cache)}
+                        isLoading={isGiftPhotoLoading(sg, marketplaceSearch.prefetchingKeys)}
                       />
                     </div>
                     <div className="min-w-0">
@@ -1364,6 +1427,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                 }
               }}
               onFindGiftsFor={handleFindGiftsForRecipient}
+              marketplaceSearch={marketplaceSearch}
               onPrintTag={(personName, message) =>
                 setPrintTagTarget({ recipientName: personName, message })
               }
@@ -1848,10 +1912,8 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                               gift={gift}
                               status={savedRecord ? 'saved' : 'draft'}
                               matchNumber={idx + 1}
-                              photoUrl={getCachedThumbnailForGift(marketplaceSearch.cache, gift.title)}
-                              photoLoading={Boolean(
-                                marketplaceSearch.prefetchingKeys[gift.title.trim().toLowerCase()]
-                              )}
+                              photoUrl={giftPhoto(gift, marketplaceSearch.cache)}
+                              photoLoading={isGiftPhotoLoading(gift, marketplaceSearch.prefetchingKeys)}
                               dimmed={isRerollingThis}
                               select={{ checked: isSelected, onToggle: () => toggleSelectCard(idx) }}
                               reroll={{

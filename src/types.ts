@@ -10,6 +10,8 @@ export interface GiftIdea {
   whyItFits: string;
   giftTagMessage: string;
   wrappingShape: GiftShape;
+  /** Product photo matched from a shop search, stored so it never needs searching again (https only). */
+  photoUrl?: string;
 }
 
 export interface MatchmakeResponse {

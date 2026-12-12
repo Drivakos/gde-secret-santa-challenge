@@ -128,6 +128,24 @@ export function getCachedThumbnailForGift(
   return pickGiftPhoto(cache[giftTitle.trim().toLowerCase()], giftTitle);
 }
 
+/** The photo to show: the one stored on the gift (never searched again), else the best cached shop match. */
+export function giftPhoto(
+  gift: { title: string; photoUrl?: string },
+  cache: Record<string, MarketplaceListing[]>
+): string | null {
+  return gift.photoUrl ?? getCachedThumbnailForGift(cache, gift.title);
+}
+
+/** True while a background search is looking for a gift's photo. */
+export function isGiftPhotoLoading(
+  gift: { title: string; photoUrl?: string },
+  prefetchingKeys: Record<string, boolean>
+): boolean {
+  return !gift.photoUrl && Boolean(prefetchingKeys[gift.title.trim().toLowerCase()]);
+}
+
+export type MarketplaceSearch = ReturnType<typeof useMarketplaceSearch>;
+
 export function useMarketplaceSearch() {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [cache, setCache] = useState<Record<string, MarketplaceListing[]>>(() =>

@@ -85,7 +85,8 @@ service cloud.firestore {
           'wrappingShape',
           'bought',
           'createdAt',
-          'updatedAt'
+          'updatedAt',
+          'photoUrl'
         ]) &&
         isValidId(data.ownerId) &&
         data.ownerId == request.auth.uid &&
@@ -97,6 +98,8 @@ service cloud.firestore {
         data.giftTagMessage is string && data.giftTagMessage.size() >= 1 && data.giftTagMessage.size() <= 400 &&
         data.wrappingShape is string && data.wrappingShape in ['box', 'bottle', 'soft', 'awkward'] &&
         data.bought is bool &&
+        (!('photoUrl' in data) ||
+          (data.photoUrl is string && data.photoUrl.size() <= 2048 && data.photoUrl.matches('^https://[^\\s]+$'))) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -146,7 +149,7 @@ service cloud.firestore {
         incoming().recipientId == existing().recipientId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['bought', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['bought', 'photoUrl', 'updatedAt']);
       allow delete: if isVerifiedUser() && isValidId(giftId) && existing().ownerId == request.auth.uid;
     }
   }

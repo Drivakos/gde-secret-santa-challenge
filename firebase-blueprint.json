@@ -105,6 +105,12 @@
           "enum": ["box", "bottle", "soft", "awkward"],
           "maxLength": 16
         },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional product photo matched from a shop search. https only.",
+          "maxLength": 2048,
+          "pattern": "^https://[^\\s]+$"
+        },
         "bought": {
           "type": "boolean",
           "description": "Whether the user has marked this gift as bought."

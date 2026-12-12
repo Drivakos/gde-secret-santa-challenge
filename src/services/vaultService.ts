@@ -25,6 +25,18 @@ import type {
 const ALLOWED_VIBES = new Set<GiftVibe>(['practical', 'funny', 'sentimental', 'techy']);
 const ALLOWED_SHAPES = new Set<GiftShape>(['box', 'bottle', 'soft', 'awkward']);
 
+/** A stored product photo link: https only, at most 2048 characters, else null. */
+export function cleanPhotoUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const url = raw.trim();
+  if (url.length === 0 || url.length > 2048 || /\s/.test(url)) return null;
+  try {
+    return new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 function clampString(value: string, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
@@ -132,6 +144,7 @@ export function subscribeToSavedGifts(
             ? data.wrappingShape
             : 'box') as GiftShape,
           bought: Boolean(data.bought),
+          photoUrl: cleanPhotoUrl(data.photoUrl) ?? undefined,
         };
       });
       onData(items);
@@ -258,6 +271,19 @@ export async function toggleGiftBought(giftId: string, bought: boolean): Promise
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+/**
+ * Stores a product photo on a saved gift. A separate update from the create, so saving a gift
+ * never depends on the photo rules being live; callers ignore a rejection.
+ */
+export async function setSavedGiftPhoto(giftId: string, photoUrl: string): Promise<void> {
+  const clean = cleanPhotoUrl(photoUrl);
+  if (!clean) return;
+  await updateDoc(doc(db, 'savedGifts', giftId), {
+    photoUrl: clean,
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function deleteSavedGift(giftId: string): Promise<void> {
