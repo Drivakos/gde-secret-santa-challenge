@@ -1439,7 +1439,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
               {/* Left column: the letter to Santa */}
               <section
                 aria-label="Recipient brief"
-                className="relative rounded-md bg-paper p-6 text-ink letter-frame sm:p-9 lg:col-span-5"
+                className="relative rounded-md bg-paper p-6 text-ink letter-frame sm:p-9 lg:col-span-6 xl:col-span-5"
               >
                 <div aria-hidden="true" className="pointer-events-none absolute -right-5 -top-9 hidden scale-[0.8] sm:block">
                   <NorthPoleStamp />
@@ -1515,14 +1515,14 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                       placeholder="e.g. Sourdough baking, indie vinyl, cold-water swimming, strong espresso"
                       className={`${fieldClass} resize-none`}
                     />
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-                      <span>Try an example:</span>
+                    <p className="mt-2.5 mb-1.5 text-sm text-ink-muted">Try an example:</p>
+                    <div className="flex flex-wrap gap-2">
                       {QUICK_EXAMPLES.map((ex) => (
                         <button
                           key={ex.label}
                           type="button"
                           onClick={() => applyExample(ex.data)}
-                          className="min-h-9 rounded-full border-[1.5px] border-holly-line bg-holly-soft px-3 text-sm font-semibold text-holly transition-colors hover:bg-holly hover:text-paper cursor-pointer whitespace-nowrap"
+                          className="min-h-9 rounded-full border-[1.5px] border-holly-line bg-holly-soft px-2.5 text-[13px] font-semibold text-holly transition-colors hover:bg-holly hover:text-paper cursor-pointer whitespace-nowrap"
                         >
                           {ex.label}
                         </button>
@@ -1547,10 +1547,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
 
                     <div>
                       <label htmlFor="recipientName" className={labelClass}>
-                        First name{' '}
-                        <span className="font-sans text-xs font-medium normal-case tracking-normal">
-                          (for drafts &amp; vault)
-                        </span>
+                        First name
                       </label>
                       <input
                         id="recipientName"
@@ -1558,8 +1555,12 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                         value={recipientName}
                         onChange={(e) => setRecipientName(e.target.value)}
                         placeholder="e.g. Maya"
+                        aria-describedby="recipientNameHint"
                         className={fieldClass}
                       />
+                      <p id="recipientNameHint" className="mt-1.5 text-[13px] text-ink-muted">
+                        Labels your drafts &amp; vault
+                      </p>
                     </div>
                   </div>
 
@@ -1572,7 +1573,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                      <div className="relative w-32">
+                      <div className="relative w-28">
                         <span
                           aria-hidden="true"
                           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xl text-candy"
@@ -1591,7 +1592,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
                         />
                       </div>
 
-                      <div className="flex items-center gap-2.5 pt-2" role="group" aria-label="Quick budget presets">
+                      <div className="flex items-center gap-2 pt-2" role="group" aria-label="Quick budget presets">
                         {BUDGET_PRESETS.map((preset) => {
                           const active = Number(budgetInput) === preset;
                           return (
@@ -1680,7 +1681,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
               </section>
 
               {/* Right column: results, empty state or loader */}
-              <section aria-label="Gift recommendations" className="lg:col-span-7">
+              <section aria-label="Gift recommendations" className="lg:col-span-6 xl:col-span-7">
                 <AnimatePresence mode="wait">
                   {isLoading && (
                     <MatchmakingLoader
