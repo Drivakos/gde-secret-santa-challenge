@@ -1,0 +1,153 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidRecipient(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'age',
+          'hobbies',
+          'budget',
+          'vibe',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'age',
+          'hobbies',
+          'budget',
+          'vibe',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.age is string && data.age.size() >= 1 && data.age.size() <= 32 &&
+        data.hobbies is string && data.hobbies.size() >= 1 && data.hobbies.size() <= 400 &&
+        (data.budget is int || data.budget is float) && data.budget >= 3 && data.budget <= 5000 &&
+        data.vibe is string && data.vibe in ['practical', 'funny', 'sentimental', 'techy'] &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGift(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'recipientId',
+          'title',
+          'estimatedPriceEur',
+          'whyItFits',
+          'giftTagMessage',
+          'wrappingShape',
+          'bought',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'recipientId',
+          'title',
+          'estimatedPriceEur',
+          'whyItFits',
+          'giftTagMessage',
+          'wrappingShape',
+          'bought',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.recipientId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        (data.estimatedPriceEur is int || data.estimatedPriceEur is float) &&
+        data.estimatedPriceEur > 0 && data.estimatedPriceEur <= 5000 &&
+        data.whyItFits is string && data.whyItFits.size() >= 1 && data.whyItFits.size() <= 600 &&
+        data.giftTagMessage is string && data.giftTagMessage.size() >= 1 && data.giftTagMessage.size() <= 400 &&
+        data.wrappingShape is string && data.wrappingShape in ['box', 'bottle', 'soft', 'awkward'] &&
+        data.bought is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /recipients/{recipientId} {
+      allow get: if isSignedIn() && isValidId(recipientId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(recipientId) &&
+        isValidRecipient(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(recipientId) &&
+        isValidRecipient(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'age',
+          'hobbies',
+          'budget',
+          'vibe',
+          'notes',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(recipientId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /savedGifts/{giftId} {
+      allow get: if isSignedIn() && isValidId(giftId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(giftId) &&
+        isValidSavedGift(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/recipients/$(incoming().recipientId)) &&
+        getAfter(/databases/$(database)/documents/recipients/$(incoming().recipientId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(giftId) &&
+        isValidSavedGift(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bought', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(giftId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

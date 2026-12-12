@@ -1,0 +1,6 @@
+{
+  "name": "Secret Santa Gift Matchmaker",
+  "description": "A cheerful holiday gift concierge powered by Gemini Flash that matches recipients with 3 tailored gift ideas in euros and personalized gift-tag messages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

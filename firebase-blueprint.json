@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "Recipient": {
+      "title": "Recipient",
+      "description": "A person the user is buying a Secret Santa or holiday gift for, including their preferences and euro budget.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this recipient profile.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Recipient name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "string",
+          "description": "Recipient age or age range.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "hobbies": {
+          "type": "string",
+          "description": "Recipient hobbies and interests.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "budget": {
+          "type": "number",
+          "description": "Maximum gift budget in euros (EUR)."
+        },
+        "vibe": {
+          "type": "string",
+          "description": "Desired gift vibe.",
+          "enum": ["practical", "funny", "sentimental", "techy"],
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional personal notes about the recipient.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when recipient was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when recipient was last updated."
+        }
+      },
+      "required": ["ownerId", "name", "age", "hobbies", "budget", "vibe", "notes", "createdAt", "updatedAt"]
+    },
+    "SavedGift": {
+      "title": "SavedGift",
+      "description": "A tailored Secret Santa gift idea saved for a specific recipient, including euro price, gift tag message, wrapping shape, and bought status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who saved this gift.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientId": {
+          "type": "string",
+          "description": "Document ID of the associated Recipient.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Gift idea title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "estimatedPriceEur": {
+          "type": "number",
+          "description": "Estimated retail price in euros (EUR)."
+        },
+        "whyItFits": {
+          "type": "string",
+          "description": "Short explanation of why the gift fits the recipient.",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "giftTagMessage": {
+          "type": "string",
+          "description": "Personalized Secret Santa gift-tag message.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "wrappingShape": {
+          "type": "string",
+          "description": "Physical wrapping shape for the gift.",
+          "enum": ["box", "bottle", "soft", "awkward"],
+          "maxLength": 16
+        },
+        "bought": {
+          "type": "boolean",
+          "description": "Whether the user has marked this gift as bought."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the gift was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the gift was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "recipientId",
+        "title",
+        "estimatedPriceEur",
+        "whyItFits",
+        "giftTagMessage",
+        "wrappingShape",
+        "bought",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/recipients/{recipientId}": {
+      "schema": { "$ref": "#/entities/Recipient" },
+      "description": "Stores recipient profiles owned by each authenticated user."
+    },
+    "/savedGifts/{giftId}": {
+      "schema": { "$ref": "#/entities/SavedGift" },
+      "description": "Stores saved gift ideas linked to a recipient and owned by an authenticated user."
+    }
+  }
+}
