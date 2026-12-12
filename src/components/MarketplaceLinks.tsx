@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RefreshCw, Store, X } from 'lucide-react';
 import { apiHeaders, auth } from '../firebase';
 import type { GiftLinksResponse, MarketplaceListing } from '../types';
+import { alertClass, btn, eyebrowClass } from '../ui';
 
 const MARKETPLACE_CACHE_KEY = 'santa_marketplace_cache_v2';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -324,40 +325,34 @@ export function MarketplaceLinks({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   return (
-    <div
-      aria-label={`Marketplace links for ${giftTitle}`}
-      className="mt-4 pt-4 border-t border-[#EEE8DF]"
-    >
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <Store className="w-3.5 h-3.5 text-[#A61C24] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[#16302B] truncate">
-            Where to buy online
-          </span>
+    <div aria-label={`Marketplace links for ${giftTitle}`} className="text-ink">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Store className="w-4 h-4 shrink-0 text-candy" aria-hidden="true" />
+          <span className={`${eyebrowClass} text-[13px] text-candy`}>Find it in the shops</span>
           {!isLoading && isCached && listings && listings.length > 0 && (
-            <span className="text-[11px] text-[#6C7A74] whitespace-nowrap">· Cached</span>
+            <span className="whitespace-nowrap text-[13px] text-ink-muted">· Cached</span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             disabled={isLoading}
             onClick={onRefresh}
             aria-label="Refresh marketplace results"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] disabled:opacity-50 text-xs font-medium text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={btn('outline', 'sm')}
           >
-            <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
           </button>
-
           <button
             type="button"
             onClick={onClose}
             aria-label="Close marketplace links"
-            className="p-1 rounded-lg text-[#5B6B65] hover:text-[#16302B] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-paper-line text-ink-soft transition-colors hover:bg-paper-2 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -367,121 +362,102 @@ export function MarketplaceLinks({
           {[1, 2, 3].map((row) => (
             <div
               key={row}
-              className="flex items-center justify-between gap-3 rounded-xl bg-[#FAF8F5] px-3 py-2.5 animate-pulse"
+              className="flex animate-pulse items-center justify-between gap-3 rounded-2xl border-2 border-paper-line bg-white px-3 py-3"
             >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="w-10 h-10 rounded-lg bg-[#E9E3D8] shrink-0" />
-                <div className="space-y-1.5 flex-1">
-                  <div className="h-3.5 w-3/4 bg-[#E9E3D8] rounded" />
-                  <div className="h-3 w-1/2 bg-[#F0EAE0] rounded" />
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="h-14 w-14 shrink-0 rounded-xl bg-paper-2" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-3/4 rounded bg-paper-2" />
+                  <div className="h-3 w-1/2 rounded bg-paper-2" />
                 </div>
               </div>
-              <div className="h-7 w-20 bg-[#E9E3D8] rounded-lg shrink-0" />
+              <div className="h-9 w-20 shrink-0 rounded-full bg-paper-2" />
             </div>
           ))}
         </div>
       )}
 
       {!isLoading && error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#E7B5B8] bg-[#FDF2F2] px-3.5 py-2.5 text-xs text-[#8B151C] leading-relaxed"
-        >
+        <div role="alert" className={alertClass}>
           {error}
         </div>
       )}
 
       {!isLoading && !error && listings && listings.length === 0 && (
-        <p className="rounded-xl bg-[#FAF8F5] px-3.5 py-3 text-xs text-[#5B6B65]">
+        <p className="rounded-xl bg-paper-2 px-4 py-3 text-[15px] text-ink-soft">
           No live marketplace matches came back for “{giftTitle}”. Try refreshing or searching with a
           shorter product name.
         </p>
       )}
 
       {!isLoading && !error && listings && listings.length > 0 && (
-        <ul className="divide-y divide-[#EFEAE2] rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] px-3.5">
+        <ul className="space-y-2.5">
           {listings.map((item, idx) => {
             if (!isSafeExternalUrl(item.url)) return null;
             const thumbOk = isSafeExternalUrl(item.thumbnail) && !failedImages[item.url];
             const overBudget =
-              maxPriceEur !== undefined &&
-              item.extractedPrice !== null &&
-              item.extractedPrice > maxPriceEur;
+              maxPriceEur !== undefined && item.extractedPrice !== null && item.extractedPrice > maxPriceEur;
 
             return (
               <li
                 key={`${item.url}-${idx}`}
-                className="py-2.5 flex items-center justify-between gap-3"
+                className="flex items-center justify-between gap-3 rounded-2xl border-2 border-paper-line bg-white px-3 py-2.5"
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   {thumbOk ? (
                     <img
                       src={item.thumbnail!}
                       alt={item.title}
                       referrerPolicy="no-referrer"
-                      onError={() =>
-                        setFailedImages((prev) => ({
-                          ...prev,
-                          [item.url]: true,
-                        }))
-                      }
-                      className="w-10 h-10 rounded-lg object-cover bg-white border border-[#E6DFD5] shrink-0"
+                      onError={() => setFailedImages((prev) => ({ ...prev, [item.url]: true }))}
+                      className="h-14 w-14 shrink-0 rounded-xl border-2 border-paper-line bg-white object-cover"
                     />
                   ) : (
                     <div
                       aria-hidden="true"
-                      className="w-10 h-10 rounded-lg bg-white border border-[#E6DFD5] flex items-center justify-center text-[#6C7A74] shrink-0"
+                      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-holly text-paper"
                     >
-                      <Store className="w-4 h-4" />
+                      <Store className="w-6 h-6" />
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-[#16302B] truncate">
-                      {item.title}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#5B6B65]">
-                      <span className="font-medium text-[#16302B]">{item.source}</span>
-                      {item.priceText && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span
-                            className={`font-mono font-semibold tabular-nums ${
-                              overBudget ? 'text-[#B91C1C]' : 'text-[#16302B]'
-                            }`}
-                          >
-                            {item.priceText}
-                          </span>
-                        </>
-                      )}
+                    <div className="truncate text-[15px] font-semibold">{item.title}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-soft">
+                      <span className="font-semibold text-ink">{item.source}</span>
                       {item.rating !== null && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">
-                            {item.rating.toFixed(1)}★
-                            {item.reviews !== null ? ` (${item.reviews})` : ''}
-                          </span>
-                        </>
+                        <span className="font-bold tabular-nums text-gold-ink">
+                          ★ {item.rating.toFixed(1)}
+                          {item.reviews !== null ? ` (${item.reviews})` : ''}
+                        </span>
                       )}
-                      {item.delivery && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="truncate max-w-[160px]">{item.delivery}</span>
-                        </>
-                      )}
+                      {item.delivery && <span className="max-w-[180px] truncate">{item.delivery}</span>}
                     </div>
                   </div>
                 </div>
 
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D9D1C5] bg-white hover:bg-[#16302B] hover:text-white hover:border-[#16302B] text-xs font-semibold text-[#16302B] transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>Visit</span>
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </a>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  {item.priceText && (
+                    <span
+                      className={`font-display text-lg leading-none tabular-nums ${
+                        overBudget ? 'text-candy-dark underline decoration-wavy' : 'text-candy'
+                      }`}
+                      title={overBudget ? 'Over budget' : undefined}
+                    >
+                      {item.priceText}
+                      {overBudget && <span className="sr-only"> (over budget)</span>}
+                    </span>
+                  )}
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-candy px-3.5 text-sm font-bold text-white transition-colors hover:bg-candy-dark"
+                  >
+                    <span>Visit</span>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                </div>
               </li>
             );
           })}

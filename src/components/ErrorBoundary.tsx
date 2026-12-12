@@ -24,18 +24,16 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FAF8F5] text-[#16302B] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#E6DFD5] rounded-2xl p-6 space-y-4">
-            <h1 className="font-display text-xl font-semibold text-[#A61C24]">
-              Something went wrong
-            </h1>
-            <p className="text-sm text-[#4A5D57] leading-relaxed">
+        <div className="min-h-screen bg-night text-paper flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-md bg-paper p-7 text-ink letter-frame space-y-4">
+            <h1 className="font-display text-3xl text-candy">Something went wrong</h1>
+            <p className="text-base text-ink-soft leading-relaxed">
               We hit a snag syncing your Gift Vault. Please reload the page to try again.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-xl bg-[#16302B] text-white text-sm font-medium cursor-pointer"
+              className="min-h-11 px-5 rounded-xl bg-holly text-paper font-bold cursor-pointer"
             >
               Reload page
             </button>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Pause, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import type { GiftShape } from '../types';
+import { btn, eyebrowClass } from '../ui';
+import { Present } from './illustrations';
 
 interface WrapStep {
   title: string;
@@ -63,40 +65,6 @@ function formatClock(sec: number): string {
   const mins = Math.floor(sec / 60);
   const rem = sec % 60;
   return `${mins}:${String(rem).padStart(2, '0')}`;
-}
-
-function ShapeIllustration({ shape }: { shape: GiftShape }) {
-  if (shape === 'bottle') {
-    return (
-      <svg viewBox="0 0 28 28" className="w-6 h-6 text-[#A61C24] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M11 3h6v4l2.5 3.5V24a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 8.5 24V10.5L11 7V3Z" />
-        <path d="M10.5 14.5h7" />
-      </svg>
-    );
-  }
-  if (shape === 'soft') {
-    return (
-      <svg viewBox="0 0 28 28" className="w-6 h-6 text-[#A61C24] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M6 8c3-1.5 13-1.5 16 0 1.5 3 1.5 9 0 12-3 1.5-13 1.5-16 0-1.5-3-1.5-9 0-12Z" />
-        <path d="M10 11.5c2.5 1 5.5 1 8 0" />
-      </svg>
-    );
-  }
-  if (shape === 'awkward') {
-    return (
-      <svg viewBox="0 0 28 28" className="w-6 h-6 text-[#A61C24] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M14 3 23 9l-2 13-11 2-5-9 9-12Z" />
-        <path d="M9.5 14.5 19 11" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 28 28" className="w-6 h-6 text-[#A61C24] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="4.5" y="7.5" width="19" height="16" rx="2" />
-      <path d="M14 7.5v16M4.5 13.5h19" />
-      <path d="M14 7.5c-2.2-3-5-2.5-5 0s5 0 5 0Zm0 0c2.2-3 5-2.5 5 0s-5 0-5 0Z" />
-    </svg>
-  );
 }
 
 interface WrappingTimerProps {
@@ -198,173 +166,161 @@ export function WrappingTimer({ giftTitle, initialShape, onClose }: WrappingTime
     ? 1
     : Math.max(0, Math.min(1, 1 - secondsLeft / activeStep.durationSec));
 
+  // Wreath ring around the clock
+  const RING = 2 * Math.PI * 88;
+
   return (
     <section
       aria-label="Gift wrapping timer"
-      className="bg-white border border-[#E6DFD5] rounded-2xl p-4 sm:p-5"
+      className="rounded-[28px] border-[3px] border-night bg-holly p-5 text-paper shadow-[0_0_0_4px_var(--color-gold),0_30px_60px_rgb(0_0_0/0.5)] sm:p-7"
     >
-      {/* Top row: Gift name + shape switcher + close */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#EFEAE2]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <ShapeIllustration shape={shape} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Present shape={shape} size={52} />
           <div className="min-w-0">
-            <div className="text-xs text-[#5B6B65]">
-              Wrapping guide · <span className="font-medium text-[#16302B]">{SHAPE_CONFIG[shape].label} shape</span>
-            </div>
-            <div className="text-sm font-semibold text-[#16302B] truncate max-w-[260px] sm:max-w-[340px]">
-              {giftTitle}
-            </div>
+            <h2 className="text-[28px] leading-tight">Wrap it up</h2>
+            <p className="max-w-[340px] truncate text-base text-frost">{giftTitle}</p>
           </div>
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div
-            className="flex items-center gap-1 p-0.5 bg-[#FAF8F5] border border-[#E6DFD5] rounded-lg"
-            role="group"
-            aria-label="Gift shape"
-          >
-            {SHAPE_ORDER.map((option) => {
-              const active = shape === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => selectShape(option)}
-                  className={`px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[#16302B] text-white'
-                      : 'text-[#4A5D57] hover:text-[#16302B]'
-                  }`}
-                >
-                  {SHAPE_CONFIG[option].label}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close wrapping timer"
-            className="p-1.5 rounded-lg text-[#5B6B65] hover:text-[#16302B] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close wrapping timer"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/25 transition-colors hover:bg-black/40 cursor-pointer"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
+        </button>
       </div>
 
-      {/* Active step + live clock */}
-      <div className="py-3.5">
-        <div className="flex items-baseline justify-between gap-4">
-          <div>
-            <div className="text-xs font-medium text-[#A61C24]">
-              {isComplete
-                ? 'All steps complete'
-                : !hasStarted && !isRunning
-                  ? `Ready to wrap · Step ${stepIndex + 1} of ${steps.length}`
-                  : `Step ${stepIndex + 1} of ${steps.length}`}
-            </div>
-            <div className="text-base font-semibold text-[#16302B] mt-0.5">
-              {isComplete
-                ? 'Wrapped, tagged, and ready for Secret Santa!'
-                : `Step ${stepIndex + 1}: ${activeStep.title}`}
-            </div>
-          </div>
-
-          <div className="font-mono text-2xl font-semibold tabular-nums text-[#16302B] shrink-0">
-            {formatClock(secondsLeft)}
-          </div>
-        </div>
-
-        {/* Compositor-only progress bar */}
-        <div className="mt-3 h-1.5 w-full rounded-full bg-[#EFEAE2] overflow-hidden">
-          <motion.div
-            className="h-full w-full bg-[#A61C24] origin-left"
-            initial={false}
-            animate={{ scaleX: progressRatio }}
-            transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.25, ease: 'easeOut' }}
-          />
-        </div>
-      </div>
-
-      {/* Compact 3-step list */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {steps.map((step, idx) => {
-          const done = isComplete || idx < stepIndex;
-          const current = !isComplete && idx === stepIndex;
+      <div role="group" aria-label="Gift shape" className="mt-5 grid grid-cols-4 gap-2">
+        {SHAPE_ORDER.map((option) => {
+          const active = shape === option;
           return (
             <button
-              key={step.title}
+              key={option}
               type="button"
-              onClick={() => jumpToStep(idx)}
-              className={`text-left px-3 py-2 rounded-xl border text-xs transition-colors cursor-pointer ${
-                current
-                  ? 'border-[#16302B] bg-[#FAF8F5] text-[#16302B]'
-                  : done
-                    ? 'border-[#E6DFD5] bg-[#FAF8F5]/60 text-[#5B6B65]'
-                    : 'border-[#E6DFD5] bg-white text-[#5B6B65] hover:bg-[#FAF8F5]'
+              aria-pressed={active}
+              onClick={() => selectShape(option)}
+              className={`min-h-11 rounded-xl font-bold transition-colors cursor-pointer ${
+                active
+                  ? 'border-[3px] border-gold bg-paper text-holly'
+                  : 'border-2 border-holly-edge bg-black/20 text-paper hover:bg-black/30'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 font-medium">
-                <span className="truncate">
-                  Step {idx + 1}
-                </span>
-                <span className="font-mono tabular-nums shrink-0 flex items-center gap-1">
-                  {done && <Check className="w-3 h-3 text-[#16302B]" aria-hidden="true" />}
-                  {formatDurationLabel(step.durationSec)}
-                </span>
-              </div>
-              <div className="mt-0.5 truncate text-[11px]">{step.title}</div>
+              {SHAPE_CONFIG[option].label}
             </button>
           );
         })}
       </div>
 
-      {/* Controls */}
-      <div className="mt-3 pt-3 border-t border-[#EFEAE2] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {!isComplete && (
-            <button
-              type="button"
-              onClick={handleToggleRun}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                !hasStarted && !isRunning
-                  ? 'bg-[#A61C24] hover:bg-[#8E161D]'
-                  : 'bg-[#16302B] hover:bg-[#1E4039]'
-              }`}
-            >
-              {isRunning ? (
-                <>
-                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Pause</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{hasStarted ? 'Resume' : 'Start Timer'}</span>
-                </>
-              )}
-            </button>
-          )}
-
-          {!isComplete && (
-            <button
-              type="button"
-              onClick={handleNextStep}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] text-[#16302B] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{stepIndex < steps.length - 1 ? 'Next step' : 'Finish'}</span>
-            </button>
-          )}
+      <div className="mt-6 flex flex-wrap items-center gap-6">
+        <div className="relative mx-auto h-[190px] w-[190px] shrink-0 sm:mx-0">
+          <svg width="190" height="190" viewBox="0 0 210 210" aria-hidden="true">
+            <circle cx="105" cy="105" r="88" fill="none" stroke="#0B3B2F" strokeWidth="22" />
+            <motion.circle
+              cx="105"
+              cy="105"
+              r="88"
+              fill="none"
+              stroke="#4FD1A5"
+              strokeWidth="22"
+              strokeLinecap="round"
+              strokeDasharray={RING}
+              transform="rotate(-90 105 105)"
+              initial={false}
+              animate={{ strokeDashoffset: RING * (1 - progressRatio) }}
+              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.25, ease: 'easeOut' }}
+            />
+            <circle cx="105" cy="17" r="9" fill="var(--color-candy)" />
+            <circle cx="118" cy="22" r="7" fill="var(--color-candy)" />
+            <path d="M80 14c8-8 18-6 22 2-8 2-16 2-22-2zM130 14c-8-8-18-6-22 2 8 2 16 2 22-2z" fill="#2E8B57" />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="font-mono text-[42px] font-bold tabular-nums">{formatClock(secondsLeft)}</span>
+            <span className="font-mono text-[13px] font-bold uppercase tracking-[0.1em] text-mint">
+              {isComplete ? 'Done!' : `Step ${stepIndex + 1} of ${steps.length}`}
+            </span>
+          </div>
         </div>
 
+        <div className="min-w-0 flex-[1_1_220px]">
+          <p className={`${eyebrowClass} text-gold`}>
+            {isComplete
+              ? 'All steps complete'
+              : !hasStarted && !isRunning
+                ? `Ready to wrap · ${SHAPE_CONFIG[shape].label} shape`
+                : `${SHAPE_CONFIG[shape].label} shape`}
+          </p>
+          <p className="mb-3 mt-1 text-xl font-bold leading-snug">
+            {isComplete
+              ? 'Wrapped, tagged, and ready for Secret Santa!'
+              : `Step ${stepIndex + 1}: ${activeStep.title}`}
+          </p>
+          <ol className="space-y-2">
+            {steps.map((step, idx) => {
+              const done = isComplete || idx < stepIndex;
+              const current = !isComplete && idx === stepIndex;
+              return (
+                <li key={step.title}>
+                  <button
+                    type="button"
+                    aria-current={current ? 'step' : undefined}
+                    onClick={() => jumpToStep(idx)}
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[15px] transition-colors cursor-pointer ${
+                      current
+                        ? 'bg-paper font-bold text-holly'
+                        : done
+                          ? 'bg-black/20 text-mint line-through'
+                          : 'border-[1.5px] border-dashed border-holly-edge text-frost hover:bg-black/15'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      {done && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                      Step {idx + 1} · {step.title}
+                    </span>
+                    <span className="shrink-0 font-mono font-bold tabular-nums">
+                      {formatDurationLabel(step.durationSec)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-2.5">
+        {!isComplete && (
+          <button type="button" onClick={handleToggleRun} className={btn('gold', 'lg')}>
+            {isRunning ? (
+              <>
+                <Pause className="w-5 h-5" aria-hidden="true" />
+                <span>Pause</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-5 h-5" aria-hidden="true" />
+                <span>{hasStarted ? 'Resume' : 'Start the timer'}</span>
+              </>
+            )}
+          </button>
+        )}
+        {!isComplete && (
+          <button
+            type="button"
+            onClick={handleNextStep}
+            className="inline-flex min-h-13 items-center gap-2 rounded-2xl bg-paper px-6 font-bold text-holly transition-colors hover:bg-paper-2 cursor-pointer"
+          >
+            <SkipForward className="w-5 h-5" aria-hidden="true" />
+            <span>{stepIndex < steps.length - 1 ? 'Next step' : 'Finish'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={handleRestart}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] text-[#16302B] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex min-h-13 items-center gap-2 rounded-2xl border-2 border-mint px-6 font-bold text-paper transition-colors hover:bg-black/20 cursor-pointer"
         >
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <RotateCcw className="w-5 h-5" aria-hidden="true" />
           <span>Restart</span>
         </button>
       </div>

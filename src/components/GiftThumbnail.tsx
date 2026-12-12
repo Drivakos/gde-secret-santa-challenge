@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Gift, Package, Wine, Shirt, Sparkles } from 'lucide-react';
+import { Gift } from 'lucide-react';
 import type { GiftShape } from '../types';
+import { Present } from './illustrations';
 
 function isSafeImageSrc(raw: string | null | undefined): raw is string {
   if (!raw) return false;
@@ -12,19 +13,6 @@ function isSafeImageSrc(raw: string | null | undefined): raw is string {
   }
 }
 
-function FallbackShapeIcon({ shape }: { shape: GiftShape }) {
-  if (shape === 'bottle') {
-    return <Wine className="w-6 h-6 text-[#A61C24]" strokeWidth={1.6} aria-hidden="true" />;
-  }
-  if (shape === 'soft') {
-    return <Shirt className="w-6 h-6 text-[#16302B]" strokeWidth={1.6} aria-hidden="true" />;
-  }
-  if (shape === 'awkward') {
-    return <Sparkles className="w-6 h-6 text-[#A61C24]" strokeWidth={1.6} aria-hidden="true" />;
-  }
-  return <Package className="w-6 h-6 text-[#16302B]" strokeWidth={1.6} aria-hidden="true" />;
-}
-
 interface GiftThumbnailProps {
   title: string;
   shape: GiftShape;
@@ -33,6 +21,7 @@ interface GiftThumbnailProps {
   size?: 'sm' | 'md';
 }
 
+/** Product photo in a cream frame, or a drawn present for the wrapping shape. */
 export function GiftThumbnail({
   title,
   shape,
@@ -47,19 +36,19 @@ export function GiftThumbnail({
   }, [cachedPhotoUrl]);
 
   const useExternal = isSafeImageSrc(cachedPhotoUrl) && !externalFailed;
-  const dims = size === 'sm' ? 'w-14 h-14 sm:w-16 sm:h-16' : 'w-16 h-16 sm:w-20 sm:h-20';
+  const dims = size === 'sm' ? 'w-20 h-20' : 'w-28 h-28 sm:w-32 sm:h-32';
 
   if (useExternal) {
     return (
       <div
-        className={`${dims} rounded-xl border border-[#E6DFD5] bg-white overflow-hidden shrink-0 flex items-center justify-center p-1`}
+        className={`${dims} shrink-0 overflow-hidden rounded-2xl border-4 border-paper bg-white p-1 shadow-[0_8px_18px_rgb(0_0_0/0.25)] flex items-center justify-center`}
       >
         <img
           src={cachedPhotoUrl}
           alt={title}
           referrerPolicy="no-referrer"
           onError={() => setExternalFailed(true)}
-          className="w-full h-full object-contain"
+          className="h-full w-full object-contain"
         />
       </div>
     );
@@ -69,14 +58,12 @@ export function GiftThumbnail({
     <div
       aria-hidden="true"
       title={title}
-      className={`${dims} rounded-xl border border-[#E6DFD5] bg-gradient-to-br from-[#FAF8F5] to-[#EFE9DF] overflow-hidden shrink-0 flex flex-col items-center justify-center gap-1 ${
-        isLoading ? 'animate-pulse' : ''
-      }`}
+      className={`${dims} shrink-0 flex items-center justify-center ${isLoading ? 'animate-pulse' : ''}`}
     >
       {isLoading ? (
-        <Gift className="w-5 h-5 text-[#9AA6A0]" strokeWidth={1.6} />
+        <Gift className="w-8 h-8 text-paper/70" strokeWidth={1.6} />
       ) : (
-        <FallbackShapeIcon shape={shape} />
+        <Present shape={shape} size={size === 'sm' ? 68 : 104} />
       )}
     </div>
   );

@@ -40,7 +40,7 @@ export function SnowArtifacts() {
       {FLAKES.map((flake, idx) => (
         <span
           key={idx}
-          className="snow-flake absolute -top-6 text-[#9BB0BA]"
+          className="snow-flake absolute -top-6 text-white"
           style={
             {
               left: flake.left,

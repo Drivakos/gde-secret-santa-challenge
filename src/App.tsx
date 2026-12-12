@@ -4,25 +4,31 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Bookmark,
   Check,
-  ChevronDown,
-  ChevronUp,
-  Coffee,
   Copy,
-  Gift,
-  LogIn,
-  LogOut,
+  Cpu,
+  Heart,
+  Laugh,
   MessageCircle,
   Package,
   Printer,
   RefreshCw,
-  ShoppingBag,
+  Star,
   Store,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
+import { AppHeader } from './components/AppHeader';
+import { GiftCard } from './components/GiftCard';
 import { GiftThumbnail } from './components/GiftThumbnail';
 import { GiftVault } from './components/GiftVault';
-import { HolidayCountdowns } from './components/HolidayCountdowns';
+import {
+  NorthPoleStamp,
+  SantaHatAvatar,
+  SecretEnvelope,
+  SHAPE_TINT,
+  SnowDrift,
+} from './components/illustrations';
 import {
   getCachedThumbnailForGift,
   MarketplaceLinks,
@@ -34,6 +40,7 @@ import { ShoppingList } from './components/ShoppingList';
 import { SnowArtifacts } from './components/SnowArtifacts';
 import { WrappingTimer } from './components/WrappingTimer';
 import { apiHeaders, auth, googleProvider } from './firebase';
+import { alertClass, btn, eyebrowClass, fieldClass, labelClass, pinePanelClass } from './ui';
 import {
   createRecipient,
   deleteRecipientWithGifts,
@@ -1172,100 +1179,146 @@ export default function App() {
         .length
     : 0;
 
-  return (
-    <>
-      <div className="min-h-screen bg-[#FAF8F5] text-[#16302B] flex flex-col relative print:hidden">
-        <SnowArtifacts />
+  const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
+    practical: Wrench,
+    funny: Laugh,
+    sentimental: Heart,
+    techy: Cpu,
+  };
 
-        <div className="relative z-20">
-          <HolidayCountdowns />
+  const renderPreviousPicks = (mode: 'empty' | 'results') => {
+    if (!selectedRecipient || extraVaultGifts.length === 0) return null;
+    const keyPrefix = mode === 'empty' ? 'vault-inline' : 'vault-extra';
+    return (
+      <div className={`${pinePanelClass} p-6 space-y-4`}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className={`${eyebrowClass} text-gold`}>
+              In the Gift Vault · {extraVaultGifts.length}{' '}
+              {mode === 'empty'
+                ? `item${extraVaultGifts.length === 1 ? '' : 's'}`
+                : `earlier pick${extraVaultGifts.length === 1 ? '' : 's'}`}
+            </p>
+            <h3 className="mt-1 text-2xl leading-tight text-paper">
+              Earlier picks for {selectedRecipient.name}
+            </h3>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              mode === 'empty' ? selectSavedRecipient(selectedRecipient.id) : setActiveView('vault')
+            }
+            className={btn('ghostDark', 'sm')}
+          >
+            {mode === 'empty' ? 'Open in Matchmaker' : 'View in Gift Vault'}
+          </button>
         </div>
 
-        {/* Clean 3-zone top bar */}
-        <header className="relative z-10 border-b border-[#E6DFD5] bg-[#FAF8F5]/95">
-          <div className="max-w-6xl mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 sm:gap-8">
-            {/* Zone 1: Brand wordmark */}
-            <button
-              type="button"
-              onClick={() => setActiveView('matchmaker')}
-              className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#16302B] whitespace-nowrap shrink-0 flex items-center gap-2 cursor-pointer"
-            >
-              <Gift className="w-5 h-5 text-[#A61C24]" aria-hidden="true" />
-              <span>Secret Santa Matchmaker</span>
-            </button>
-
-            {/* Zone 2: Navigation menu (Matchmaker & Gift Vault only) */}
-            <nav aria-label="Primary navigation" className="flex items-center gap-6 text-sm font-medium">
-              <button
-                type="button"
-                onClick={() => setActiveView('matchmaker')}
-                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'matchmaker'
-                    ? 'border-[#A61C24] text-[#16302B] font-semibold'
-                    : 'border-transparent text-[#5B6B65] hover:text-[#16302B]'
-                }`}
-              >
-                Matchmaker
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveView('vault')}
-                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'vault'
-                    ? 'border-[#A61C24] text-[#16302B] font-semibold'
-                    : 'border-transparent text-[#5B6B65] hover:text-[#16302B]'
-                }`}
-              >
-                {user ? `Gift Vault (${savedGifts.length})` : 'Gift Vault'}
-              </button>
-            </nav>
-
-            {/* Zone 3: Auth action */}
-            <div className="flex items-center gap-3 shrink-0">
-              {!authReady ? null : user ? (
-                <div className="flex items-center gap-2.5">
-                  {user.photoURL && (
-                    <img
-                      src={user.photoURL}
-                      alt={user.displayName || 'Account'}
-                      referrerPolicy="no-referrer"
-                      className="w-7 h-7 rounded-full border border-[#D9D1C5] object-cover"
-                    />
-                  )}
-                  <span className="hidden md:inline text-xs font-medium text-[#4A5D57] max-w-[120px] truncate">
-                    {user.displayName?.split(' ')[0] || user.email}
+        <ul className="space-y-3">
+          {extraVaultGifts.map((sg) => {
+            const vaultMarketKey = `${keyPrefix}-${sg.id}`;
+            const isVaultMarketOpen = marketplaceSearch.activeKey === vaultMarketKey;
+            return (
+              <li key={sg.id} className="rounded-2xl bg-paper p-4 text-ink space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className={`rounded-xl ${SHAPE_TINT[sg.wrappingShape]}`}>
+                      <GiftThumbnail
+                        title={sg.title}
+                        shape={sg.wrappingShape}
+                        size="sm"
+                        cachedPhotoUrl={getCachedThumbnailForGift(marketplaceSearch.cache, sg.title)}
+                        isLoading={Boolean(
+                          marketplaceSearch.prefetchingKeys[sg.title.trim().toLowerCase()]
+                        )}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-[0.08em] text-ink-muted">
+                        <span className={sg.bought ? 'text-gold-ink' : 'text-holly'}>
+                          {sg.bought ? 'Bought' : 'In the Vault'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>Wrap: {sg.wrappingShape}</span>
+                      </div>
+                      <div className="mt-0.5 font-bold leading-snug text-holly">{sg.title}</div>
+                      <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">{sg.whyItFits}</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-display text-xl text-candy">
+                    {formatEuro(sg.estimatedPriceEur)}
                   </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleSignOut()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#16302B] border border-[#D9D1C5] rounded-lg bg-white hover:bg-[#F3EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-pressed={isVaultMarketOpen}
+                    onClick={() =>
+                      marketplaceSearch.toggleSearch(vaultMarketKey, sg.title, selectedRecipient.budget)
+                    }
+                    className={btn(isVaultMarketOpen ? 'holly' : 'candy', 'sm')}
                   >
-                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Sign out</span>
+                    <Store className="w-4 h-4" aria-hidden="true" />
+                    <span>Find it in the shops</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPrintTagTarget({
+                        recipientName: selectedRecipient.name,
+                        message: sg.giftTagMessage,
+                      })
+                    }
+                    className={btn('outline', 'sm')}
+                  >
+                    <Printer className="w-4 h-4" aria-hidden="true" />
+                    <span>Print the tag</span>
                   </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleSignIn()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#16302B] hover:bg-[#1E4039] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Sign in</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </header>
 
-        {/* Main content */}
-        <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-6 py-8 lg:py-10">
+                {isVaultMarketOpen && (
+                  <MarketplaceLinks
+                    giftTitle={sg.title}
+                    maxPriceEur={selectedRecipient.budget}
+                    listings={marketplaceSearch.cache[sg.title.trim().toLowerCase()]}
+                    isLoading={marketplaceSearch.loadingKey === vaultMarketKey}
+                    isCached={Boolean(marketplaceSearch.servedFromCache[vaultMarketKey])}
+                    error={marketplaceSearch.errors[vaultMarketKey] ?? null}
+                    onRefresh={() =>
+                      marketplaceSearch.refreshSearch(vaultMarketKey, sg.title, selectedRecipient.budget)
+                    }
+                    onClose={marketplaceSearch.closeSearch}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-night text-paper print:hidden">
+        <SnowArtifacts />
+
+        <AppHeader
+          activeView={activeView}
+          onNavigate={setActiveView}
+          user={user}
+          authReady={authReady}
+          savedGiftCount={savedGifts.length}
+          onSignIn={() => void handleSignIn()}
+          onSignOut={() => void handleSignOut()}
+        />
+
+        <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-6 pb-44 pt-4 lg:pt-6">
           {vaultError && (
-            <div
-              role="alert"
-              className="mb-6 rounded-xl border border-[#E7B5B8] bg-[#FDF2F2] px-4 py-3 text-sm text-[#8B151C]"
-            >
+            <div role="alert" className={`mb-6 ${alertClass}`}>
               {vaultError}
             </div>
           )}
@@ -1315,41 +1368,36 @@ export default function App() {
           )}
 
           {activeView === 'matchmaker' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Left column: Concierge intake brief */}
+            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-8">
+              {/* Left column: the letter to Santa */}
               <section
                 aria-label="Recipient brief"
-                className="lg:col-span-5 bg-white border border-[#E6DFD5] rounded-2xl p-6 sm:p-7"
+                className="relative rounded-md bg-paper p-6 text-ink letter-frame sm:p-9 lg:col-span-5"
               >
-                <div className="mb-6">
-                  <div className="flex items-center gap-2 text-xs font-medium text-[#A61C24] mb-2">
-                    <Coffee className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Holiday Concierge Desk</span>
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#16302B] leading-tight">
-                    Who are we matching today?
-                  </h1>
-                  <p className="mt-2 text-sm text-[#4A5D57] leading-relaxed">
-                    I’m on my third peppermint espresso and ready to help. Ideas stay saved as
-                    drafts for each person until you decide what goes into your Gift Vault.
+                <div aria-hidden="true" className="pointer-events-none absolute -right-5 -top-9 hidden scale-[0.8] sm:block">
+                  <NorthPoleStamp />
+                </div>
+
+                <div className="mb-7">
+                  <p className={`${eyebrowClass} mb-2 text-candy sm:pr-16`}>Santa’s Concierge Desk</p>
+                  <h1 className="text-4xl leading-[1.08] text-holly sm:text-[44px]">Who are we matching today?</h1>
+                  <p className="mt-3.5 max-w-[460px] text-[17px] leading-relaxed text-ink-soft">
+                    I’m on my third peppermint espresso and ready to help. Ideas stay saved as drafts for
+                    each person until you decide what goes into your Gift Vault.
                   </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-                  {/* Saved recipient quick selector */}
                   {user && recipients.length > 0 && (
                     <div>
-                      <label
-                        htmlFor="savedPersonSelect"
-                        className="block text-sm font-medium text-[#16302B] mb-1.5"
-                      >
+                      <label htmlFor="savedPersonSelect" className={labelClass}>
                         Load from your Gift Vault people
                       </label>
                       <select
                         id="savedPersonSelect"
                         value={selectedRecipientId}
                         onChange={(e) => selectSavedRecipient(e.target.value)}
-                        className="w-full min-h-[42px] rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] px-3.5 py-2 text-sm text-[#16302B] focus:bg-white focus:border-[#16302B] focus:outline-none transition-colors"
+                        className={fieldClass}
                       >
                         <option value="">Someone new</option>
                         {recipients.map((r) => (
@@ -1361,39 +1409,35 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Per-person saved drafts quick resume */}
                   {draftList.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5B6B65]">
-                      <span>Drafts:</span>
-                      {draftList.slice(0, 5).map((draft, idx) => {
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[13px] font-bold uppercase tracking-[0.1em] text-ink-muted">
+                        Drafts:
+                      </span>
+                      {draftList.slice(0, 5).map((draft) => {
                         const label = draft.recipientName || 'Unnamed';
                         const isActive = draft.personKey === currentDraftKey && Boolean(result);
                         return (
-                          <React.Fragment key={draft.personKey}>
-                            {idx > 0 && <span aria-hidden="true">·</span>}
-                            <button
-                              type="button"
-                              onClick={() => applyDraftSession(draft)}
-                              className={`underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap ${
-                                isActive
-                                  ? 'text-[#A61C24] font-semibold decoration-[#A61C24]'
-                                  : 'text-[#16302B] decoration-[#CFC6B8] hover:text-[#A61C24] hover:decoration-[#A61C24]'
-                              }`}
-                            >
-                              {label}
-                            </button>
-                          </React.Fragment>
+                          <button
+                            key={draft.personKey}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => applyDraftSession(draft)}
+                            className={`min-h-9 rounded-full px-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'bg-candy text-white'
+                                : 'border-[1.5px] border-dashed border-paper-line bg-paper-2 text-ink-soft hover:border-candy hover:text-candy'
+                            }`}
+                          >
+                            {label}
+                          </button>
                         );
                       })}
                     </div>
                   )}
 
-                  {/* Hobbies */}
                   <div>
-                    <label
-                      htmlFor="hobbies"
-                      className="block text-sm font-medium text-[#16302B] mb-1.5"
-                    >
+                    <label htmlFor="hobbies" className={labelClass}>
                       Hobbies &amp; interests
                     </label>
                     <textarea
@@ -1402,32 +1446,26 @@ export default function App() {
                       value={hobbies}
                       onChange={(e) => setHobbies(e.target.value)}
                       placeholder="e.g. Sourdough baking, indie vinyl, cold-water swimming, strong espresso"
-                      className="w-full rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-[#16302B] placeholder:text-[#86928D] focus:bg-white focus:border-[#16302B] focus:outline-none transition-colors resize-none"
+                      className={`${fieldClass} resize-none`}
                     />
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6B65]">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
                       <span>Try an example:</span>
-                      {QUICK_EXAMPLES.map((ex, idx) => (
-                        <React.Fragment key={ex.label}>
-                          {idx > 0 && <span aria-hidden="true">·</span>}
-                          <button
-                            type="button"
-                            onClick={() => applyExample(ex.data)}
-                            className="text-[#16302B] underline decoration-[#CFC6B8] underline-offset-4 hover:decoration-[#A61C24] hover:text-[#A61C24] transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            {ex.label}
-                          </button>
-                        </React.Fragment>
+                      {QUICK_EXAMPLES.map((ex) => (
+                        <button
+                          key={ex.label}
+                          type="button"
+                          onClick={() => applyExample(ex.data)}
+                          className="min-h-9 rounded-full border-[1.5px] border-holly-line bg-holly-soft px-3 text-sm font-semibold text-holly transition-colors hover:bg-holly hover:text-paper cursor-pointer whitespace-nowrap"
+                        >
+                          {ex.label}
+                        </button>
                       ))}
                     </div>
                   </div>
 
-                  {/* Age & Name */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label
-                        htmlFor="age"
-                        className="block text-sm font-medium text-[#16302B] mb-1.5"
-                      >
+                      <label htmlFor="age" className={labelClass}>
                         Recipient’s age
                       </label>
                       <input
@@ -1436,16 +1474,16 @@ export default function App() {
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
                         placeholder="e.g. 28 or late 30s"
-                        className="w-full min-h-[42px] rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] px-3.5 py-2 text-sm text-[#16302B] placeholder:text-[#86928D] focus:bg-white focus:border-[#16302B] focus:outline-none transition-colors"
+                        className={fieldClass}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="recipientName"
-                        className="block text-sm font-medium text-[#16302B] mb-1.5"
-                      >
-                        First name <span className="font-normal text-[#6C7A74]">(for drafts &amp; vault)</span>
+                      <label htmlFor="recipientName" className={labelClass}>
+                        First name{' '}
+                        <span className="font-sans text-xs font-medium normal-case tracking-normal">
+                          (for drafts &amp; vault)
+                        </span>
                       </label>
                       <input
                         id="recipientName"
@@ -1453,28 +1491,24 @@ export default function App() {
                         value={recipientName}
                         onChange={(e) => setRecipientName(e.target.value)}
                         placeholder="e.g. Maya"
-                        className="w-full min-h-[42px] rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] px-3.5 py-2 text-sm text-[#16302B] placeholder:text-[#86928D] focus:bg-white focus:border-[#16302B] focus:outline-none transition-colors"
+                        className={fieldClass}
                       />
                     </div>
                   </div>
 
-                  {/* Euro Budget */}
                   <div>
-                    <div className="flex items-baseline justify-between mb-1.5">
-                      <label
-                        htmlFor="budget"
-                        className="block text-sm font-medium text-[#16302B]"
-                      >
+                    <div className="mb-1.5 flex flex-wrap items-end justify-between gap-2">
+                      <label htmlFor="budget" className={`${labelClass} mb-0`}>
                         Max budget (€)
                       </label>
-                      <span className="text-xs text-[#5B6B65]">All picks stay under this ceiling</span>
+                      <span className="text-[13px] text-ink-muted">All picks stay under this ceiling</span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="relative w-32">
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-medium text-[#4A5D57]"
+                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-display text-xl text-candy"
                         >
                           €
                         </span>
@@ -1486,24 +1520,29 @@ export default function App() {
                           step={1}
                           value={budgetInput}
                           onChange={(e) => setBudgetInput(e.target.value)}
-                          className="w-full min-h-[42px] rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] pl-8 pr-3.5 py-2 font-mono text-sm font-medium tabular-nums text-[#16302B] focus:bg-white focus:border-[#16302B] focus:outline-none transition-colors"
+                          className={`${fieldClass} pl-9 font-display text-xl tabular-nums text-candy`}
                         />
                       </div>
 
-                      <div className="flex items-center gap-1.5" role="group" aria-label="Quick budget presets">
+                      <div className="flex items-center gap-2.5 pt-2" role="group" aria-label="Quick budget presets">
                         {BUDGET_PRESETS.map((preset) => {
                           const active = Number(budgetInput) === preset;
                           return (
                             <button
                               key={preset}
                               type="button"
+                              aria-pressed={active}
                               onClick={() => setBudgetInput(String(preset))}
-                              className={`min-h-[42px] px-2.5 rounded-lg font-mono text-xs font-medium tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                              className={`relative h-13 w-13 rounded-full text-[15px] font-bold transition-colors cursor-pointer ${
                                 active
-                                  ? 'bg-[#16302B] text-white border-[#16302B]'
-                                  : 'bg-[#FAF8F5] text-[#16302B] border-[#D9D1C5] hover:bg-[#EFEAE2]'
+                                  ? 'border-[3px] border-candy-dark bg-candy text-white shadow-[0_0_0_3px_var(--color-gold)]'
+                                  : 'border-2 border-holly-line bg-field text-holly hover:bg-holly-soft'
                               }`}
                             >
+                              <span
+                                aria-hidden="true"
+                                className="absolute -top-2 left-1/2 h-2 w-2.5 -translate-x-1/2 rounded-[2px] bg-brass-dark"
+                              />
                               €{preset}
                             </button>
                           );
@@ -1512,12 +1551,12 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Vibe Selector */}
                   <div>
-                    <span className="block text-sm font-medium text-[#16302B] mb-2">Gift vibe</span>
-                    <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Gift vibe">
+                    <span className={labelClass}>Gift vibe</span>
+                    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2" role="radiogroup" aria-label="Gift vibe">
                       {VIBE_OPTIONS.map((option) => {
                         const selected = vibe === option.value;
+                        const Icon = VIBE_ICONS[option.value];
                         return (
                           <button
                             key={option.value}
@@ -1525,64 +1564,55 @@ export default function App() {
                             role="radio"
                             aria-checked={selected}
                             onClick={() => setVibe(option.value)}
-                            className={`text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24] ${
+                            className={`flex min-h-[68px] items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-gold ${
                               selected
-                                ? 'bg-[#16302B] text-white border-[#16302B]'
-                                : 'bg-[#FAF8F5] text-[#16302B] border-[#D9D1C5] hover:bg-[#EFEAE2]'
+                                ? 'border-[3px] border-night bg-holly text-paper shadow-[0_0_0_3px_var(--color-gold)]'
+                                : 'border-2 border-dashed border-paper-dash bg-field text-holly hover:bg-holly-soft'
                             }`}
                           >
-                            <div className="text-sm font-semibold whitespace-nowrap">
-                              {option.label}
-                            </div>
-                            <div
-                              className={`text-xs mt-0.5 ${
-                                selected ? 'text-[#D6E2DF]' : 'text-[#5B6B65]'
-                              }`}
-                            >
-                              {option.hint}
-                            </div>
+                            <Icon className="h-7 w-7 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                            <span>
+                              <span className="block text-[17px] font-bold">{option.label}</span>
+                              <span className={`block text-sm ${selected ? 'text-frost' : 'text-ink-muted'}`}>
+                                {option.hint}
+                              </span>
+                            </span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Error banner */}
                   {error && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[#E7B5B8] bg-[#FDF2F2] px-4 py-3 text-sm text-[#8B151C]"
-                    >
+                    <div role="alert" className={alertClass}>
                       {error}
                     </div>
                   )}
 
-                  {/* Primary CTA */}
                   <button
                     type="submit"
                     disabled={isLoading || rerollingIndex !== null}
-                    className="w-full min-h-[46px] px-5 py-3 rounded-xl bg-[#A61C24] hover:bg-[#8E161D] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16302B]"
+                    className="candy-stripe mt-1.5 flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-[3px] border-candy-dark bg-candy px-5 font-display text-xl text-white shadow-[0_6px_0_var(--color-candy-deep)] transition-colors hover:bg-candy-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-gold"
                   >
                     {isLoading ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Brewing 3 gift ideas...</span>
+                        <RefreshCw className="w-5 h-5 animate-spin" aria-hidden="true" />
+                        <span>The elves are on it...</span>
                       </>
-                    ) : authReady && !user ? (
-                      <span>Sign in to find gift ideas</span>
                     ) : (
-                      <span>Find 3 Gift Ideas</span>
+                      <>
+                        <Star className="w-6 h-6 fill-gold text-gold" aria-hidden="true" />
+                        <span>{authReady && !user ? 'Sign in to start matching' : 'Brew 3 gift ideas'}</span>
+                      </>
                     )}
                   </button>
                   {authReady && !user && (
-                    <p className="text-center text-xs text-[#16302B]/70">
-                      We'll keep what you typed.
-                    </p>
+                    <p className="text-center text-sm text-ink-muted">We'll keep what you typed.</p>
                   )}
                 </form>
               </section>
 
-              {/* Right column: Results / Empty / Loading */}
+              {/* Right column: results, empty state or loader */}
               <section aria-label="Gift recommendations" className="lg:col-span-7">
                 <AnimatePresence mode="wait">
                   {isLoading && (
@@ -1603,200 +1633,79 @@ export default function App() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
                       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                      className="space-y-5"
+                      className="space-y-6"
                     >
-                    <div className="bg-white border border-[#E6DFD5] rounded-2xl p-8 sm:p-10">
-                      <p className="text-xs font-medium text-[#A61C24] mb-2">Ready when you are</p>
-                      <h2 className="text-2xl font-semibold text-[#16302B]">
-                        Three thoughtful Secret Santa matches, zero guesswork.
-                      </h2>
-                      <p className="mt-2.5 text-sm text-[#4A5D57] leading-relaxed max-w-xl">
-                        Fill in their hobbies, age, euro ceiling, and vibe on the left. Ideas are kept
-                        as drafts per person so you can reroll single picks or save favorites straight
-                        to your Gift Vault.
-                      </p>
-
-                      <div className="mt-8 pt-6 border-t border-[#EEE8DF] grid grid-cols-1 sm:grid-cols-3 gap-6">
-                        <div>
-                          <div className="font-mono text-xs font-medium text-[#8A7F70]">01</div>
-                          <h3 className="mt-1 text-base font-semibold text-[#16302B]">
-                            Drafts per person
-                          </h3>
-                          <p className="mt-1 text-xs text-[#5B6B65] leading-relaxed">
-                            Switch freely or reroll individual gifts without losing ideas.
-                          </p>
-                        </div>
-                        <div>
-                          <div className="font-mono text-xs font-medium text-[#8A7F70]">02</div>
-                          <h3 className="mt-1 text-base font-semibold text-[#16302B]">
-                            Select &amp; save in bulk
-                          </h3>
-                          <p className="mt-1 text-xs text-[#5B6B65] leading-relaxed">
-                            Tick multiple picks to save to or remove from your Gift Vault at once.
-                          </p>
-                        </div>
-                        <div>
-                          <div className="font-mono text-xs font-medium text-[#8A7F70]">03</div>
-                          <h3 className="mt-1 text-base font-semibold text-[#16302B]">
-                            Shop, wrap &amp; print
-                          </h3>
-                          <p className="mt-1 text-xs text-[#5B6B65] leading-relaxed">
-                            Live store links, euro checklists, wrapping timer, and printable tags.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-6 pt-5 border-t border-[#EEE8DF] flex flex-wrap items-center justify-between gap-3">
-                        <span className="text-xs text-[#5B6B65]">Already have a gift in hand?</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setWrappingTarget({ title: 'Your Secret Santa gift', shape: 'box' })
-                          }
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-xs font-semibold text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      <div className={`${pinePanelClass} relative overflow-hidden px-6 py-9 sm:px-11`}>
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-6 top-7 -rotate-12 rounded-md border-[3px] border-gold px-3 py-1 font-mono text-[15px] font-bold tracking-[0.14em] text-gold opacity-90"
                         >
-                          <Package className="w-3.5 h-3.5 text-[#A61C24]" aria-hidden="true" />
-                          <span>Start Wrapping</span>
-                        </button>
-                      </div>
-                    </div>
+                          TOP SECRET
+                        </span>
+                        <div className="mb-6 flex justify-center">
+                          <SecretEnvelope />
+                        </div>
+                        <p className={`${eyebrowClass} mb-2 text-center text-gold`}>Ready when you are</p>
+                        <h2 className="mx-auto max-w-[560px] text-center text-3xl leading-[1.12] text-paper sm:text-[40px]">
+                          Three thoughtful Secret Santa matches, zero guesswork.
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-[540px] text-center text-[17px] leading-relaxed text-frost">
+                          Fill in their hobbies, age, euro ceiling, and vibe on the left. Ideas are kept as
+                          drafts per person so you can shake up single picks or tuck favorites straight into
+                          your Gift Vault.
+                        </p>
 
-                    {wrappingTarget && (
-                      <WrappingTimer
-                        giftTitle={wrappingTarget.title}
-                        initialShape={wrappingTarget.shape}
-                        onClose={() => setWrappingTarget(null)}
-                      />
-                    )}
-
-                    {selectedRecipient && extraVaultGifts.length > 0 && (
-                      <div className="bg-white border border-[#E6DFD5] rounded-2xl p-6 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-medium text-[#A61C24]">
-                              Saved in Gift Vault · {extraVaultGifts.length} item
-                              {extraVaultGifts.length === 1 ? '' : 's'}
-                            </div>
-                            <h3 className="text-lg font-semibold text-[#16302B]">
-                              Previous recommendations for {selectedRecipient.name}
-                            </h3>
+                        <div className="relative mt-10">
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-x-[4%] top-2 hidden h-8 rounded-[50%/100%_100%_0_0] border-t-2 border-brass sm:block"
+                          />
+                          <div className="relative grid grid-cols-1 gap-5 pt-5 sm:grid-cols-3">
+                            {[
+                              ['01', 'Drafts per person', 'Switch freely or shake up single gifts without losing ideas.', 'sm:-rotate-2'],
+                              ['02', 'Select & save in bulk', 'Tick several picks to tuck into or take out of your Gift Vault at once.', 'sm:rotate-[1.5deg]'],
+                              ['03', 'Shop, wrap & print', 'Live store links, euro checklists, a wrapping timer and printable tags.', 'sm:-rotate-1'],
+                            ].map(([n, title, body, tilt]) => (
+                              <div
+                                key={n}
+                                className={`rounded-xl bg-paper px-4 pb-5 pt-3.5 text-center text-ink shadow-[0_10px_20px_rgb(0_0_0/0.35)] ${tilt}`}
+                              >
+                                <div
+                                  aria-hidden="true"
+                                  className="mx-auto mb-3 h-3.5 w-3.5 rounded-full border-2 border-brass bg-night"
+                                />
+                                <div className="font-mono text-sm font-bold text-candy">No. {n}</div>
+                                <h3 className="mb-1.5 mt-1 font-sans text-lg font-bold leading-tight text-holly">
+                                  {title}
+                                </h3>
+                                <p className="text-[15px] leading-normal text-ink-soft">{body}</p>
+                              </div>
+                            ))}
                           </div>
+                        </div>
 
+                        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-pine-dash pt-5">
+                          <span className="text-base text-frost">Already have a gift in hand?</span>
                           <button
                             type="button"
-                            onClick={() => selectSavedRecipient(selectedRecipient.id)}
-                            className="text-xs font-semibold text-[#16302B] underline underline-offset-4 decoration-[#CFC6B8] hover:text-[#A61C24] hover:decoration-[#A61C24] transition-colors cursor-pointer whitespace-nowrap"
+                            onClick={() => setWrappingTarget({ title: 'Your Secret Santa gift', shape: 'box' })}
+                            className={btn('gold', 'lg')}
                           >
-                            Open in Matchmaker
+                            <Package className="w-5 h-5" aria-hidden="true" />
+                            <span>Wrap it up</span>
                           </button>
                         </div>
-
-                        <div className="divide-y divide-[#F0EAE0]">
-                          {extraVaultGifts.map((sg) => {
-                            const vaultMarketKey = `vault-inline-${sg.id}`;
-                            const isVaultMarketOpen = marketplaceSearch.activeKey === vaultMarketKey;
-                            return (
-                              <div key={sg.id} className="py-3 first:pt-2 last:pb-0 space-y-2.5">
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="flex items-start gap-3 min-w-0">
-                                    <GiftThumbnail
-                                      title={sg.title}
-                                      shape={sg.wrappingShape}
-                                      size="sm"
-                                      cachedPhotoUrl={getCachedThumbnailForGift(
-                                        marketplaceSearch.cache,
-                                        sg.title
-                                      )}
-                                      isLoading={Boolean(
-                                        marketplaceSearch.prefetchingKeys[
-                                          sg.title.trim().toLowerCase()
-                                        ]
-                                      )}
-                                    />
-                                    <div className="min-w-0">
-                                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C7A74]">
-                                        <span className="font-semibold text-[#16302B]">
-                                          {sg.bought ? 'Bought' : 'In Vault'}
-                                        </span>
-                                        <span aria-hidden="true">·</span>
-                                        <span className="capitalize">{sg.wrappingShape} shape</span>
-                                      </div>
-                                      <div className="text-sm font-semibold text-[#16302B] leading-snug mt-0.5">
-                                        {sg.title}
-                                      </div>
-                                      <p className="text-xs text-[#42554F] leading-relaxed mt-1">
-                                        {sg.whyItFits}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <span className="font-mono text-sm font-semibold tabular-nums text-[#16302B] shrink-0">
-                                    {formatEuro(sg.estimatedPriceEur)}
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      marketplaceSearch.toggleSearch(
-                                        vaultMarketKey,
-                                        sg.title,
-                                        selectedRecipient.budget
-                                      )
-                                    }
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                                      isVaultMarketOpen
-                                        ? 'bg-[#16302B] text-white'
-                                        : 'border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-[#16302B]'
-                                    }`}
-                                  >
-                                    <Store className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Where to Buy</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPrintTagTarget({
-                                        recipientName: selectedRecipient.name,
-                                        message: sg.giftTagMessage,
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-xs font-semibold text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Print Tag</span>
-                                  </button>
-                                </div>
-
-                                {isVaultMarketOpen && (
-                                  <MarketplaceLinks
-                                    giftTitle={sg.title}
-                                    maxPriceEur={selectedRecipient.budget}
-                                    listings={
-                                      marketplaceSearch.cache[sg.title.trim().toLowerCase()]
-                                    }
-                                    isLoading={marketplaceSearch.loadingKey === vaultMarketKey}
-                                    isCached={Boolean(
-                                      marketplaceSearch.servedFromCache[vaultMarketKey]
-                                    )}
-                                    error={marketplaceSearch.errors[vaultMarketKey] ?? null}
-                                    onRefresh={() =>
-                                      marketplaceSearch.refreshSearch(
-                                        vaultMarketKey,
-                                        sg.title,
-                                        selectedRecipient.budget
-                                      )
-                                    }
-                                    onClose={marketplaceSearch.closeSearch}
-                                  />
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
                       </div>
-                    )}
+
+                      {wrappingTarget && (
+                        <WrappingTimer
+                          giftTitle={wrappingTarget.title}
+                          initialShape={wrappingTarget.shape}
+                          onClose={() => setWrappingTarget(null)}
+                        />
+                      )}
+
+                      {renderPreviousPicks('empty')}
                     </motion.div>
                   )}
 
@@ -1807,608 +1716,316 @@ export default function App() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
                       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                      className="space-y-4"
+                      className="space-y-5"
                     >
-                    {shoppingGift && (
-                      <ShoppingList
-                        gift={shoppingGift}
-                        budget={lastSubmittedBudget}
-                        onClose={() => setShoppingGift(null)}
-                      />
-                    )}
+                      {shoppingGift && (
+                        <ShoppingList
+                          gift={shoppingGift}
+                          budget={lastSubmittedBudget}
+                          onClose={() => setShoppingGift(null)}
+                        />
+                      )}
 
-                    {wrappingTarget && (
-                      <WrappingTimer
-                        giftTitle={wrappingTarget.title}
-                        initialShape={wrappingTarget.shape}
-                        onClose={() => setWrappingTarget(null)}
-                      />
-                    )}
+                      {wrappingTarget && (
+                        <WrappingTimer
+                          giftTitle={wrappingTarget.title}
+                          initialShape={wrappingTarget.shape}
+                          onClose={() => setWrappingTarget(null)}
+                        />
+                      )}
 
-                    {/* Concierge Greeting & Draft Indicator */}
-                    <div className="bg-white border border-[#E6DFD5] rounded-2xl px-6 py-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B6B65] mb-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-[#A61C24]">
-                            {recipientName.trim()
-                              ? `Drafts for ${recipientName.trim()}`
-                              : 'Draft ideas'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="capitalize">{lastSubmittedVibe} vibe</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">
-                            Max {formatEuro(lastSubmittedBudget)}
+                      {/* Concierge greeting */}
+                      <div className="flex items-start gap-4">
+                        <SantaHatAvatar size={60} />
+                        <div className="min-w-0 flex-1 rounded-[4px_22px_22px_22px] bg-paper px-5 py-4 text-ink shadow-[0_10px_24px_rgb(0_0_0/0.35)]">
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex flex-wrap items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-[0.1em] text-candy">
+                              <span>
+                                {recipientName.trim() ? `Drafts for ${recipientName.trim()}` : 'Draft ideas'}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-ink-muted">{lastSubmittedVibe} vibe</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-ink-muted tabular-nums">Max {formatEuro(lastSubmittedBudget)}</span>
+                            </p>
+                            <button
+                              type="button"
+                              onClick={discardCurrentDraft}
+                              className="min-h-9 rounded-lg px-2 text-sm font-semibold text-ink-muted underline underline-offset-4 transition-colors hover:text-candy-dark cursor-pointer whitespace-nowrap"
+                            >
+                              Discard draft
+                            </button>
+                          </div>
+                          <p className="text-lg leading-relaxed">{result.conciergeGreeting}</p>
+                        </div>
+                      </div>
+
+                      {/* Bulk actions */}
+                      <div
+                        role="toolbar"
+                        aria-label="Bulk actions"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-pine-line bg-pine px-3 py-2.5"
+                      >
+                        <div className="flex items-center gap-3">
+                          <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-pine-edge px-3.5 font-semibold text-paper cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={allSelected}
+                              onChange={() => {
+                                if (allSelected) {
+                                  setSelectedIndices({});
+                                } else {
+                                  const all: Record<number, boolean> = {};
+                                  result.gifts.forEach((_, idx) => {
+                                    all[idx] = true;
+                                  });
+                                  setSelectedIndices(all);
+                                }
+                              }}
+                              className="h-5 w-5 accent-gold cursor-pointer"
+                            />
+                            <span>{allSelected ? 'Deselect all' : 'Select all'}</span>
+                          </label>
+                          <span className="font-mono text-sm font-bold tabular-nums text-frost">
+                            {selectedCount} picked
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={discardCurrentDraft}
-                          className="text-xs font-medium text-[#6C7A74] hover:text-[#B91C1C] transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          Discard draft
-                        </button>
-                      </div>
-                      <p className="text-base text-[#16302B] leading-relaxed font-medium">
-                        {result.conciergeGreeting}
-                      </p>
-                    </div>
-
-                    {/* Multi-select Mass Action Bar */}
-                    <div className="bg-white border border-[#E6DFD5] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#16302B] cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={allSelected}
-                            onChange={() => {
-                              if (allSelected) {
-                                setSelectedIndices({});
-                              } else {
-                                const all: Record<number, boolean> = {};
-                                result.gifts.forEach((_, idx) => {
-                                  all[idx] = true;
-                                });
-                                setSelectedIndices(all);
-                              }
-                            }}
-                            className="h-4 w-4 rounded border-[#CFC6B8] accent-[#16302B] cursor-pointer"
-                          />
-                          <span>{allSelected ? 'Deselect all' : 'Select all'}</span>
-                        </label>
-
-                        <span className="text-xs text-[#5B6B65] font-mono tabular-nums">
-                          {selectedCount} selected
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={selectedUnsavedCount === 0 || bulkBusy !== null}
-                          onClick={() => void handleBulkSaveToVault()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#A61C24] hover:bg-[#8E161D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>
-                            {bulkBusy === 'saving'
-                              ? 'Saving...'
-                              : selectedUnsavedCount > 0
-                                ? `Save to Vault (${selectedUnsavedCount})`
-                                : 'Save to Vault'}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={selectedSavedCount === 0 || bulkBusy !== null}
-                          onClick={() => void handleBulkRemoveFromVault()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#FDF2F2] hover:text-[#B91C1C] hover:border-[#E7B5B8] disabled:opacity-40 disabled:cursor-not-allowed text-[#16302B] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>
-                            {bulkBusy === 'removing'
-                              ? 'Removing...'
-                              : selectedSavedCount > 0
-                                ? `Remove from Vault (${selectedSavedCount})`
-                                : 'Remove from Vault'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 3 Gift Cards */}
-                    <div className="space-y-4">
-                      {result.gifts.map((gift, idx) => {
-                        const isCopied = copiedIndex === idx;
-                        const isSelected = Boolean(selectedIndices[idx]);
-                        const isRerollingThis = rerollingIndex === idx;
-                        const isActiveWrap = wrappingTarget?.title === gift.title;
-                        const isActiveShopping = shoppingGift?.title === gift.title;
-                        const marketKey = `match-${idx}-${gift.title}`;
-                        const isActiveMarket = marketplaceSearch.activeKey === marketKey;
-                        const savedRecord = findSavedRecordForGift(gift.title);
-                        const isSaved = Boolean(savedRecord);
-                        const isSavingThis = savingGiftIndex === idx;
-                        const isRemovingThis = removingGiftIndex === idx;
-
-                        return (
-                          <article
-                            key={`${gift.title}-${idx}`}
-                            className={`bg-white border rounded-2xl p-6 transition-colors ${
-                              isSelected
-                                ? 'border-[#16302B] ring-1 ring-[#16302B]/15'
-                                : 'border-[#E6DFD5] hover:shadow-sm'
-                            } ${isRerollingThis ? 'opacity-70' : ''}`}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={selectedUnsavedCount === 0 || bulkBusy !== null}
+                            onClick={() => void handleBulkSaveToVault()}
+                            className={btn('gold')}
                           >
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex items-start gap-3.5 min-w-0">
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Select ${gift.title}`}
-                                  checked={isSelected}
-                                  onChange={() => toggleSelectCard(idx)}
-                                  className="mt-1.5 h-4 w-4 rounded border-[#CFC6B8] accent-[#16302B] cursor-pointer shrink-0"
-                                />
-
-                                <GiftThumbnail
-                                  title={gift.title}
-                                  shape={gift.wrappingShape}
-                                  cachedPhotoUrl={getCachedThumbnailForGift(
-                                    marketplaceSearch.cache,
-                                    gift.title
-                                  )}
-                                  isLoading={Boolean(
-                                    marketplaceSearch.prefetchingKeys[gift.title.trim().toLowerCase()]
-                                  )}
-                                />
-
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C7A74] mb-1">
-                                    <span className="font-mono font-medium">0{idx + 1}</span>
-                                    <span aria-hidden="true">·</span>
-                                    <span
-                                      className={
-                                        isSaved ? 'font-semibold text-[#16302B]' : 'text-[#A61C24]'
-                                      }
-                                    >
-                                      {isSaved ? 'Saved in Vault' : 'Draft'}
-                                    </span>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="capitalize">{gift.wrappingShape} shape</span>
-                                  </div>
-                                  <h2 className="text-lg sm:text-xl font-semibold text-[#16302B] leading-snug">
-                                    {gift.title}
-                                  </h2>
-                                  <p className="mt-1.5 text-sm text-[#42554F] leading-relaxed">
-                                    {gift.whyItFits}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="shrink-0 flex flex-col items-end gap-2">
-                                <span className="font-mono text-lg font-semibold tabular-nums text-[#16302B]">
-                                  ~{formatEuro(gift.estimatedPriceEur)}
-                                </span>
-
-                                <button
-                                  type="button"
-                                  disabled={rerollingIndex !== null || isLoading}
-                                  onClick={() => void rerollOneGift(idx)}
-                                  title="Reroll only this gift"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] disabled:opacity-50 text-xs font-medium text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                                >
-                                  <RefreshCw
-                                    className={`w-3.5 h-3.5 ${isRerollingThis ? 'animate-spin' : ''}`}
-                                    aria-hidden="true"
-                                  />
-                                  <span>{isRerollingThis ? 'Rerolling...' : 'Reroll'}</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Collapsible Gift Tag (collapsed by default) */}
-                            <div className="mt-4 rounded-xl border border-dashed border-[#D2C9BC] bg-[#FAF8F5] px-4 py-3">
-                              <div className="flex items-center justify-between gap-3">
-                                <button
-                                  type="button"
-                                  aria-expanded={Boolean(expandedTags[idx])}
-                                  onClick={() => toggleTag(idx)}
-                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16302B] hover:text-[#A61C24] transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  {expandedTags[idx] ? (
-                                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                                  ) : (
-                                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                                  )}
-                                  <span>Gift-tag message</span>
-                                </button>
-
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPrintTagTarget({
-                                        recipientName: recipientName.trim(),
-                                        message: gift.giftTagMessage,
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[#16302B] bg-white border border-[#D9D1C5] hover:bg-[#F3EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24]"
-                                  >
-                                    <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Print Tag</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => void copyTag(gift.giftTagMessage, idx)}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[#16302B] bg-white border border-[#D9D1C5] hover:bg-[#F3EFE9] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24]"
-                                  >
-                                    {isCopied ? (
-                                      <>
-                                        <Check className="w-3.5 h-3.5 text-[#16302B]" aria-hidden="true" />
-                                        <span>Copied</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                                        <span>Copy tag</span>
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
-                              </div>
-
-                              {expandedTags[idx] && (
-                                <p className="mt-2.5 pt-2.5 border-t border-[#E6DFD5] font-display text-sm sm:text-[15px] italic text-[#16302B] leading-relaxed">
-                                  “{gift.giftTagMessage}”
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                              {isSaved && savedRecord ? (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#16302B] text-white text-xs font-semibold whitespace-nowrap shrink-0">
-                                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Saved in Vault</span>
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={isRemovingThis || bulkBusy !== null}
-                                    onClick={() => void handleRemoveGiftFromVault(savedRecord, idx)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[#D9D1C5] bg-white hover:bg-[#FDF2F2] hover:text-[#B91C1C] hover:border-[#E7B5B8] text-xs font-medium text-[#5B6B65] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>{isRemovingThis ? 'Removing...' : 'Remove'}</span>
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={isSavingThis || bulkBusy !== null}
-                                  onClick={() => void handleSaveGiftToVault(gift, idx)}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#A61C24] hover:bg-[#8E161D] disabled:opacity-60 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                                >
-                                  <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{isSavingThis ? 'Saving...' : 'Save to Vault'}</span>
-                                </button>
-                              )}
-
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    marketplaceSearch.toggleSearch(
-                                      marketKey,
-                                      gift.title,
-                                      lastSubmittedBudget
-                                    )
-                                  }
-                                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24] ${
-                                    isActiveMarket
-                                      ? 'bg-[#16302B] text-white'
-                                      : 'border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-[#16302B]'
-                                  }`}
-                                >
-                                  <Store className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Where to Buy</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => setShoppingGift(gift)}
-                                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24] ${
-                                    isActiveShopping
-                                      ? 'bg-[#16302B] text-white'
-                                      : 'border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-[#16302B]'
-                                  }`}
-                                >
-                                  <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>Shopping List</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setWrappingTarget(
-                                      isActiveWrap
-                                        ? null
-                                        : {
-                                            title: gift.title,
-                                            shape: gift.wrappingShape,
-                                          }
-                                    )
-                                  }
-                                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24] ${
-                                    isActiveWrap
-                                      ? 'bg-[#16302B] text-white'
-                                      : 'border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-[#16302B]'
-                                  }`}
-                                >
-                                  <Package className="w-3.5 h-3.5" aria-hidden="true" />
-                                  <span>{isActiveWrap ? 'Hide Guide' : 'Start Wrapping'}</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            {isActiveMarket && (
-                              <MarketplaceLinks
-                                giftTitle={gift.title}
-                                maxPriceEur={lastSubmittedBudget}
-                                listings={marketplaceSearch.cache[gift.title.trim().toLowerCase()]}
-                                isLoading={marketplaceSearch.loadingKey === marketKey}
-                                isCached={Boolean(marketplaceSearch.servedFromCache[marketKey])}
-                                error={marketplaceSearch.errors[marketKey] ?? null}
-                                onRefresh={() =>
-                                  marketplaceSearch.refreshSearch(
-                                    marketKey,
-                                    gift.title,
-                                    lastSubmittedBudget
-                                  )
-                                }
-                                onClose={marketplaceSearch.closeSearch}
-                              />
-                            )}
-                          </article>
-                        );
-                      })}
-                    </div>
-
-                    {/* Result Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleRerollAll}
-                        disabled={isLoading || rerollingIndex !== null}
-                        className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] disabled:opacity-60 text-sm font-medium text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24]"
-                      >
-                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                        <span>Reroll All 3</span>
-                      </button>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={isGeneratingHint}
-                          onClick={() => void handleDropHint(result.gifts)}
-                          className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-[#16302B] hover:bg-[#1E4039] disabled:opacity-60 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24]"
-                        >
-                          {isGeneratingHint ? (
-                            <>
-                              <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
-                              <span>Writing hint...</span>
-                            </>
-                          ) : (
-                            <>
-                              <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                              <span>Drop a Hint</span>
-                            </>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => void copyAllIdeas(result.gifts)}
-                          className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] text-sm font-medium text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A61C24]"
-                        >
-                          {copiedAll ? (
-                            <>
-                              <Check className="w-4 h-4" aria-hidden="true" />
-                              <span>Copied all {result.gifts.length}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-4 h-4" aria-hidden="true" />
-                              <span>Copy all ideas &amp; tags</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    {selectedRecipient && extraVaultGifts.length > 0 && (
-                      <div className="bg-white border border-[#E6DFD5] rounded-2xl p-6 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-medium text-[#A61C24]">
-                              Saved in Gift Vault · {extraVaultGifts.length} earlier pick
-                              {extraVaultGifts.length === 1 ? '' : 's'}
-                            </div>
-                            <h3 className="text-lg font-semibold text-[#16302B]">
-                              Previous recommendations for {selectedRecipient.name}
-                            </h3>
-                          </div>
+                            <Bookmark className="w-4 h-4" aria-hidden="true" />
+                            <span>
+                              {bulkBusy === 'saving'
+                                ? 'Tucking in...'
+                                : selectedUnsavedCount > 0
+                                  ? `Tuck into the Vault (${selectedUnsavedCount})`
+                                  : 'Tuck into the Vault'}
+                            </span>
+                          </button>
 
                           <button
                             type="button"
-                            onClick={() => setActiveView('vault')}
-                            className="text-xs font-semibold text-[#16302B] underline underline-offset-4 decoration-[#CFC6B8] hover:text-[#A61C24] hover:decoration-[#A61C24] transition-colors cursor-pointer whitespace-nowrap"
+                            disabled={selectedSavedCount === 0 || bulkBusy !== null}
+                            onClick={() => void handleBulkRemoveFromVault()}
+                            className={`${btn('ghostDark')} hover:border-candy-line`}
                           >
-                            View in Gift Vault
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            <span>
+                              {bulkBusy === 'removing'
+                                ? 'Taking out...'
+                                : selectedSavedCount > 0
+                                  ? `Take out of the Vault (${selectedSavedCount})`
+                                  : 'Take out of the Vault'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* The three matches */}
+                      <div className="space-y-5">
+                        {result.gifts.map((gift, idx) => {
+                          const isSelected = Boolean(selectedIndices[idx]);
+                          const isRerollingThis = rerollingIndex === idx;
+                          const isActiveWrap = wrappingTarget?.title === gift.title;
+                          const isActiveShopping = shoppingGift?.title === gift.title;
+                          const marketKey = `match-${idx}-${gift.title}`;
+                          const isActiveMarket = marketplaceSearch.activeKey === marketKey;
+                          const savedRecord = findSavedRecordForGift(gift.title);
+                          const isSavingThis = savingGiftIndex === idx;
+                          const isRemovingThis = removingGiftIndex === idx;
+
+                          return (
+                            <GiftCard
+                              key={`${gift.title}-${idx}`}
+                              gift={gift}
+                              status={savedRecord ? 'saved' : 'draft'}
+                              matchNumber={idx + 1}
+                              photoUrl={getCachedThumbnailForGift(marketplaceSearch.cache, gift.title)}
+                              photoLoading={Boolean(
+                                marketplaceSearch.prefetchingKeys[gift.title.trim().toLowerCase()]
+                              )}
+                              dimmed={isRerollingThis}
+                              select={{ checked: isSelected, onToggle: () => toggleSelectCard(idx) }}
+                              reroll={{
+                                busy: isRerollingThis,
+                                disabled: rerollingIndex !== null || isLoading,
+                                onClick: () => void rerollOneGift(idx),
+                              }}
+                              tag={{
+                                expanded: Boolean(expandedTags[idx]),
+                                onToggle: () => toggleTag(idx),
+                                copied: copiedIndex === idx,
+                                onCopy: () => void copyTag(gift.giftTagMessage, idx),
+                                onPrint: () =>
+                                  setPrintTagTarget({
+                                    recipientName: recipientName.trim(),
+                                    message: gift.giftTagMessage,
+                                  }),
+                              }}
+                              primaryAction={
+                                savedRecord ? (
+                                  <>
+                                    <span className={`${btn('holly')} cursor-default`}>
+                                      <Check className="w-4 h-4" aria-hidden="true" />
+                                      <span>Tucked in the Vault</span>
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={isRemovingThis || bulkBusy !== null}
+                                      onClick={() => void handleRemoveGiftFromVault(savedRecord, idx)}
+                                      className={btn('danger')}
+                                    >
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                      <span>{isRemovingThis ? 'Removing...' : 'Remove'}</span>
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isSavingThis || bulkBusy !== null}
+                                    onClick={() => void handleSaveGiftToVault(gift, idx)}
+                                    className={btn('gold')}
+                                  >
+                                    <Bookmark className="w-4 h-4" aria-hidden="true" />
+                                    <span>{isSavingThis ? 'Tucking in...' : 'Tuck into the Vault'}</span>
+                                  </button>
+                                )
+                              }
+                              market={{
+                                open: isActiveMarket,
+                                onToggle: () =>
+                                  marketplaceSearch.toggleSearch(marketKey, gift.title, lastSubmittedBudget),
+                              }}
+                              shopping={{ active: isActiveShopping, onClick: () => setShoppingGift(gift) }}
+                              wrap={{
+                                active: isActiveWrap,
+                                onClick: () =>
+                                  setWrappingTarget(
+                                    isActiveWrap ? null : { title: gift.title, shape: gift.wrappingShape }
+                                  ),
+                              }}
+                            >
+                              {isActiveMarket && (
+                                <MarketplaceLinks
+                                  giftTitle={gift.title}
+                                  maxPriceEur={lastSubmittedBudget}
+                                  listings={marketplaceSearch.cache[gift.title.trim().toLowerCase()]}
+                                  isLoading={marketplaceSearch.loadingKey === marketKey}
+                                  isCached={Boolean(marketplaceSearch.servedFromCache[marketKey])}
+                                  error={marketplaceSearch.errors[marketKey] ?? null}
+                                  onRefresh={() =>
+                                    marketplaceSearch.refreshSearch(marketKey, gift.title, lastSubmittedBudget)
+                                  }
+                                  onClose={marketplaceSearch.closeSearch}
+                                />
+                              )}
+                            </GiftCard>
+                          );
+                        })}
+                      </div>
+
+                      {/* Result actions */}
+                      <div className={`${pinePanelClass} flex flex-wrap items-center justify-between gap-4 p-6`}>
+                        <div className="min-w-0 flex-[1_1_240px]">
+                          <h2 className="text-[28px] leading-tight text-paper">Too shy to ask?</h2>
+                          <p className="mt-1.5 text-base leading-relaxed text-frost">
+                            Let the concierge write a sneaky hint for the family chat from these picks.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleRerollAll}
+                            disabled={isLoading || rerollingIndex !== null}
+                            className={btn('ghostDark', 'lg')}
+                          >
+                            <RefreshCw className="w-5 h-5" aria-hidden="true" />
+                            <span>Shake all 3</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void copyAllIdeas(result.gifts)}
+                            className={btn('ghostDark', 'lg')}
+                          >
+                            {copiedAll ? (
+                              <>
+                                <Check className="w-5 h-5" aria-hidden="true" />
+                                <span>Copied all {result.gifts.length}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-5 h-5" aria-hidden="true" />
+                                <span>Copy all ideas &amp; tags</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isGeneratingHint}
+                            onClick={() => void handleDropHint(result.gifts)}
+                            className={btn('gold', 'lg')}
+                          >
+                            {isGeneratingHint ? (
+                              <>
+                                <RefreshCw className="w-5 h-5 animate-spin" aria-hidden="true" />
+                                <span>Writing hint...</span>
+                              </>
+                            ) : (
+                              <>
+                                <MessageCircle className="w-5 h-5" aria-hidden="true" />
+                                <span>Drop a sneaky hint</span>
+                              </>
+                            )}
                           </button>
                         </div>
 
-                        <div className="divide-y divide-[#F0EAE0]">
-                          {extraVaultGifts.map((sg) => {
-                            const vaultMarketKey = `vault-extra-${sg.id}`;
-                            const isVaultMarketOpen = marketplaceSearch.activeKey === vaultMarketKey;
-                            return (
-                              <div key={sg.id} className="py-3 first:pt-2 last:pb-0 space-y-2.5">
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="flex items-start gap-3 min-w-0">
-                                    <GiftThumbnail
-                                      title={sg.title}
-                                      shape={sg.wrappingShape}
-                                      size="sm"
-                                      cachedPhotoUrl={getCachedThumbnailForGift(
-                                        marketplaceSearch.cache,
-                                        sg.title
-                                      )}
-                                      isLoading={Boolean(
-                                        marketplaceSearch.prefetchingKeys[
-                                          sg.title.trim().toLowerCase()
-                                        ]
-                                      )}
-                                    />
-                                    <div className="min-w-0">
-                                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C7A74]">
-                                        <span className="font-semibold text-[#16302B]">
-                                          {sg.bought ? 'Bought' : 'In Vault'}
-                                        </span>
-                                        <span aria-hidden="true">·</span>
-                                        <span className="capitalize">{sg.wrappingShape} shape</span>
-                                      </div>
-                                      <div className="text-sm font-semibold text-[#16302B] leading-snug mt-0.5">
-                                        {sg.title}
-                                      </div>
-                                      <p className="text-xs text-[#42554F] leading-relaxed mt-1">
-                                        {sg.whyItFits}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <span className="font-mono text-sm font-semibold tabular-nums text-[#16302B] shrink-0">
-                                    {formatEuro(sg.estimatedPriceEur)}
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      marketplaceSearch.toggleSearch(
-                                        vaultMarketKey,
-                                        sg.title,
-                                        selectedRecipient.budget
-                                      )
-                                    }
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                                      isVaultMarketOpen
-                                        ? 'bg-[#16302B] text-white'
-                                        : 'border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-[#16302B]'
-                                    }`}
-                                  >
-                                    <Store className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Where to Buy</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPrintTagTarget({
-                                        recipientName: selectedRecipient.name,
-                                        message: sg.giftTagMessage,
-                                      })
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-xs font-semibold text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Print Tag</span>
-                                  </button>
-                                </div>
-
-                                {isVaultMarketOpen && (
-                                  <MarketplaceLinks
-                                    giftTitle={sg.title}
-                                    maxPriceEur={selectedRecipient.budget}
-                                    listings={
-                                      marketplaceSearch.cache[sg.title.trim().toLowerCase()]
-                                    }
-                                    isLoading={marketplaceSearch.loadingKey === vaultMarketKey}
-                                    isCached={Boolean(
-                                      marketplaceSearch.servedFromCache[vaultMarketKey]
-                                    )}
-                                    error={marketplaceSearch.errors[vaultMarketKey] ?? null}
-                                    onRefresh={() =>
-                                      marketplaceSearch.refreshSearch(
-                                        vaultMarketKey,
-                                        sg.title,
-                                        selectedRecipient.budget
-                                      )
-                                    }
-                                    onClose={marketplaceSearch.closeSearch}
-                                  />
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Family Group Chat Hint Preview */}
-                    {hintMessage && (
-                      <div
-                        aria-live="polite"
-                        className="bg-white border border-[#E6DFD5] rounded-2xl p-5 space-y-3"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-[#16302B]">
-                            <MessageCircle className="w-4 h-4 text-[#A61C24]" aria-hidden="true" />
-                            <span>Family chat hint</span>
-                            {hintCopied && (
-                              <span className="font-normal text-[#4A5D57]">
-                                · Copied to clipboard
+                        {hintMessage && (
+                          <div
+                            aria-live="polite"
+                            className="w-full rounded-[18px_18px_4px_18px] bg-chat px-5 py-4 text-chat-ink"
+                          >
+                            <div className="mb-1.5 flex items-center justify-between gap-3">
+                              <span className="font-mono text-[13px] font-bold uppercase tracking-[0.1em] text-chat-green">
+                                Family chat hint
+                                {hintCopied && <span className="normal-case tracking-normal"> · Copied to clipboard</span>}
                               </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setHintMessage(null)}
+                                aria-label="Close hint message"
+                                className="flex h-9 w-9 items-center justify-center rounded-full bg-black/10 transition-colors hover:bg-black/20 cursor-pointer"
+                              >
+                                <X className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                            <p className="mb-3 text-[17px] leading-relaxed">{hintMessage}</p>
                             <button
                               type="button"
                               onClick={() => void copyHintText(hintMessage)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D9D1C5] bg-[#FAF8F5] hover:bg-[#EFEAE2] text-xs font-medium text-[#16302B] transition-colors whitespace-nowrap cursor-pointer"
+                              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-chat-green px-4 font-bold text-white transition-colors hover:bg-chat-green-dark cursor-pointer"
                             >
                               {hintCopied ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <Check className="w-4 h-4" aria-hidden="true" />
                                   <span>Copied</span>
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <Copy className="w-4 h-4" aria-hidden="true" />
                                   <span>Copy hint</span>
                                 </>
                               )}
                             </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setHintMessage(null)}
-                              aria-label="Close hint message"
-                              className="p-1 rounded-lg text-[#5B6B65] hover:text-[#16302B] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
-                            >
-                              <X className="w-4 h-4" aria-hidden="true" />
-                            </button>
                           </div>
-                        </div>
-
-                        <p className="text-sm text-[#16302B] leading-relaxed bg-[#FAF8F5] border border-dashed border-[#D2C9BC] rounded-xl p-3.5">
-                          {hintMessage}
-                        </p>
+                        )}
                       </div>
-                    )}
+
+                      {renderPreviousPicks('results')}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -2416,6 +2033,8 @@ export default function App() {
             </div>
           )}
         </main>
+
+        <SnowDrift />
       </div>
 
       <AnimatePresence>

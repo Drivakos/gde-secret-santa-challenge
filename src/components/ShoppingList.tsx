@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, RotateCcw, ShoppingBag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, RotateCcw, Trash2, X } from 'lucide-react';
 import type { GiftIdea, GiftShape } from '../types';
+import { btn, eyebrowClass } from '../ui';
+
+// Zigzag bottom edge, like paper torn off a roll.
+const TORN_EDGE = `polygon(0 0, 100% 0, 100% calc(100% - 12px), ${Array.from({ length: 25 }, (_, i) => {
+  const x = 100 - (i + 1) * 4;
+  return `${x + 2}% 100%, ${x}% calc(100% - 12px)`;
+}).join(', ')})`;
 
 interface ChecklistItem {
   id: string;
@@ -133,41 +140,36 @@ export function ShoppingList({ gift, budget, onClose }: ShoppingListProps) {
 
   function renderItemRow(item: ChecklistItem) {
     return (
-      <li key={item.id} className="py-2.5 flex items-center justify-between gap-3">
-        <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer select-none">
+      <li key={item.id} className="flex items-center justify-between gap-3 border-b-[1.5px] border-dotted border-paper-dot py-2">
+        <label className="flex min-h-10 min-w-0 flex-1 items-center gap-3 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={item.checked}
             onChange={() => toggleChecked(item.id)}
-            className="h-4 w-4 rounded border-[#CFC6B8] accent-[#16302B] cursor-pointer shrink-0"
+            className="h-5 w-5 shrink-0 accent-holly cursor-pointer"
           />
           <span
-            className={`text-sm leading-snug truncate ${
-              item.checked ? 'line-through text-[#86928D]' : 'text-[#16302B] font-medium'
+            className={`truncate text-base leading-snug ${
+              item.checked ? 'text-ink-muted line-through' : 'font-medium text-ink'
             }`}
           >
             {item.label}
           </span>
         </label>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span
-            className={`font-mono text-sm tabular-nums ${
-              item.checked ? 'text-[#86928D]' : 'text-[#16302B] font-medium'
-            }`}
-          >
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className={`font-mono text-base font-bold tabular-nums ${item.checked ? 'text-ink-muted' : 'text-ink'}`}>
             {formatEuro(item.priceEur)}
           </span>
-
           {!item.isGift && (
             <button
               type="button"
               onClick={() => removeSupply(item.id)}
               aria-label={`Remove ${item.label}`}
               title="Already have this? Remove"
-              className="p-1 rounded text-[#86928D] hover:text-[#B91C1C] hover:bg-[#FDF2F2] transition-colors cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-candy-dark transition-colors hover:bg-candy-soft cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -178,121 +180,90 @@ export function ShoppingList({ gift, budget, onClose }: ShoppingListProps) {
   return (
     <section
       aria-label="Shopping list"
-      className="bg-white border border-[#E6DFD5] rounded-2xl p-4 sm:p-5"
+      className="bg-paper px-5 pb-10 pt-6 text-ink shadow-[0_30px_60px_rgb(0_0_0/0.5)] sm:px-7"
+      style={{ clipPath: TORN_EDGE, borderRadius: '6px 6px 0 0' }}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#EFEAE2]">
-        <div className="flex items-center gap-2 min-w-0">
-          <ShoppingBag className="w-4 h-4 text-[#A61C24] shrink-0" aria-hidden="true" />
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[#16302B] leading-tight">
-              Shopping List
-            </h3>
-            <p className="text-xs text-[#5B6B65] truncate">
-              Gifts &amp; {SHAPE_LABEL[gift.wrappingShape].toLowerCase()} wrapping checklist
-            </p>
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[28px] leading-tight text-holly">Santa’s shopping list</h3>
+          <p className="mt-1 text-[15px] text-ink-muted">
+            Gifts &amp; {SHAPE_LABEL[gift.wrappingShape].toLowerCase()} wrapping checklist
+          </p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void copyList()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] text-xs font-medium text-[#16302B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={() => void copyList()} className={btn('holly', 'sm')}>
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <Check className="w-4 h-4" aria-hidden="true" />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                <Copy className="w-4 h-4" aria-hidden="true" />
                 <span>Copy</span>
               </>
             )}
           </button>
-
           {hasRemovedSupplies && (
             <button
               type="button"
               onClick={resetList}
               aria-label="Restore removed supplies"
-              className="p-1.5 rounded-lg border border-[#D9D1C5] bg-white hover:bg-[#F3EFE9] text-[#5B6B65] hover:text-[#16302B] transition-colors cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-paper-line text-ink-soft transition-colors hover:bg-paper-2 cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
-
           <button
             type="button"
             onClick={onClose}
             aria-label="Close shopping list"
-            className="p-1.5 rounded-lg text-[#5B6B65] hover:text-[#16302B] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-paper-line text-ink-soft transition-colors hover:bg-paper-2 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Section 1: Gifts */}
-      <div className="pt-3.5">
-        <div className="flex items-center justify-between gap-2 pb-1">
-          <h4 className="text-xs font-semibold text-[#5B6B65]">Gifts</h4>
-          <span className="font-mono text-xs font-medium tabular-nums text-[#5B6B65]">
-            {formatEuro(giftsSubtotal)}
-          </span>
+      <div className="mt-5">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h4 className={`${eyebrowClass} text-[13px] text-candy`}>Gifts</h4>
+          <span className="font-mono text-sm font-bold tabular-nums text-ink-muted">{formatEuro(giftsSubtotal)}</span>
         </div>
-        <ul className="divide-y divide-[#F2EDE5]">
-          {giftItems.map(renderItemRow)}
-        </ul>
+        <ul>{giftItems.map(renderItemRow)}</ul>
       </div>
 
-      {/* Section 2: Shape Wrapping */}
-      <div className="pt-3 mt-2 border-t border-[#EFEAE2]">
-        <div className="flex items-center justify-between gap-2 pb-1">
-          <h4 className="text-xs font-semibold text-[#5B6B65]">{wrappingSectionTitle}</h4>
-          <span className="font-mono text-xs font-medium tabular-nums text-[#5B6B65]">
-            {formatEuro(wrappingSubtotal)}
-          </span>
+      <div className="mt-5">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h4 className={`${eyebrowClass} text-[13px] text-candy`}>{wrappingSectionTitle}</h4>
+          <span className="font-mono text-sm font-bold tabular-nums text-ink-muted">{formatEuro(wrappingSubtotal)}</span>
         </div>
         {wrappingItems.length > 0 ? (
-          <ul className="divide-y divide-[#F2EDE5]">
-            {wrappingItems.map(renderItemRow)}
-          </ul>
+          <ul>{wrappingItems.map(renderItemRow)}</ul>
         ) : (
-          <p className="py-2 text-xs text-[#86928D]">
-            All wrapping supplies removed—using what you already have at home.
+          <p className="py-2 text-[15px] text-ink-muted">
+            All wrapping supplies removed. Using what you already have at home.
           </p>
         )}
       </div>
 
-      {/* Total & Budget status */}
       <div
-        className={`mt-3 rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
-          isOverBudget
-            ? 'bg-[#FDF2F2] border-[#E7B5B8] text-[#B91C1C]'
-            : 'bg-[#FAF8F5] border-[#E6DFD5] text-[#16302B]'
+        className={`mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 ${
+          isOverBudget ? 'bg-candy text-white' : 'bg-holly text-paper'
         }`}
       >
-        <div className="flex items-center gap-2 text-xs font-medium">
-          {isOverBudget && <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />}
+        <div className="flex items-center gap-2 text-[15px] font-semibold">
+          {isOverBudget && <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />}
           <span>
             {isOverBudget
               ? `Over ${formatEuro(budget)} budget by ${formatEuro(diff)}`
               : `Within ${formatEuro(budget)} budget · ${formatEuro(Math.abs(diff))} left`}
           </span>
         </div>
-
-        <div className="flex items-baseline gap-2 shrink-0">
-          <span className="text-xs opacity-80">Total</span>
-          <span
-            className={`font-mono text-lg font-bold tabular-nums ${
-              isOverBudget ? 'text-[#B91C1C]' : 'text-[#16302B]'
-            }`}
-          >
-            {formatEuro(totalEur)}
-          </span>
+        <div className="flex shrink-0 items-baseline gap-2">
+          <span className="font-mono text-sm font-bold uppercase tracking-[0.1em]">Total</span>
+          <span className="font-display text-[28px] leading-none tabular-nums">{formatEuro(totalEur)}</span>
         </div>
       </div>
     </section>
