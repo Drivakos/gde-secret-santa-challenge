@@ -109,26 +109,31 @@ export function GiftVault({
   const marketplaceSearch = useMarketplaceSearch();
   const { prefetchItems } = marketplaceSearch;
 
+  // Fetch photos for exactly the gifts the current filters show (titles already cached cost nothing).
   useEffect(() => {
     const items: Array<{ title: string; maxPriceEur?: number }> = [];
-    for (const g of savedGifts.slice(0, 12)) {
-      items.push({ title: g.title, maxPriceEur: g.estimatedPriceEur });
-    }
-    for (const person of recipients) {
-      const hasStored = savedGifts.some((g) => g.recipientId === person.id);
-      if (hasStored) continue;
+    const people =
+      selectedRecipientFilter === 'all'
+        ? recipients
+        : recipients.filter((r) => r.id === selectedRecipientFilter);
+    for (const person of people) {
+      const stored = savedGifts.filter((g) => g.recipientId === person.id);
+      for (const g of stored) {
+        if (statusFilter === 'bought' && !g.bought) continue;
+        if (statusFilter === 'pending' && g.bought) continue;
+        items.push({ title: g.title, maxPriceEur: person.budget });
+      }
+      if (stored.length > 0 || statusFilter === 'bought') continue;
       const draft =
         draftsByPerson[`id:${person.id}`] ||
         draftsByPerson[`name:${person.name.trim().toLowerCase()}`];
-      if (draft?.gifts) {
-        for (const dg of draft.gifts) {
-          items.push({ title: dg.title, maxPriceEur: dg.estimatedPriceEur });
-        }
+      for (const dg of draft?.gifts ?? []) {
+        items.push({ title: dg.title, maxPriceEur: person.budget });
       }
     }
     if (items.length === 0) return;
     void prefetchItems(items);
-  }, [draftsByPerson, prefetchItems, recipients, savedGifts]);
+  }, [draftsByPerson, prefetchItems, recipients, savedGifts, selectedRecipientFilter, statusFilter]);
 
   // Inline person add / edit state
   const [showAddPerson, setShowAddPerson] = useState(false);

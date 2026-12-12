@@ -1179,7 +1179,10 @@ export default function App() {
         .length
     : 0;
 
-  const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
+  // Hint panel icons: shown when stacked or when the row has room, hidden when it is tight.
+const HINT_ICON = 'w-4 h-4 shrink-0 @[30.5rem]:hidden @[35rem]:block';
+
+const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
     practical: Wrench,
     funny: Laugh,
     sentimental: Heart,
@@ -1927,37 +1930,38 @@ export default function App() {
                       </div>
 
                       {/* Result actions */}
-                      <div className={`${pinePanelClass} flex flex-wrap items-center justify-between gap-4 p-6`}>
-                        <div className="min-w-0 flex-[1_1_240px]">
+                      <div className={`${pinePanelClass} flex flex-col gap-4 p-6`}>
+                        <div className="min-w-0">
                           <h2 className="text-[28px] leading-tight text-paper">Too shy to ask?</h2>
                           <p className="mt-1.5 text-base leading-relaxed text-frost">
                             Let the concierge write a sneaky hint for the family chat from these picks.
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="@container">
+                        <div className="grid grid-cols-1 gap-2 @[30.5rem]:grid-cols-3">
                           <button
                             type="button"
                             onClick={handleRerollAll}
                             disabled={isLoading || rerollingIndex !== null}
-                            className={btn('ghostDark', 'lg')}
+                            className={`${btn('ghostDark', 'md')} w-full`}
                           >
-                            <RefreshCw className="w-5 h-5" aria-hidden="true" />
+                            <RefreshCw className={HINT_ICON} aria-hidden="true" />
                             <span>Shake all 3</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => void copyAllIdeas(result.gifts)}
-                            className={btn('ghostDark', 'lg')}
+                            className={`${btn('ghostDark', 'md')} w-full`}
                           >
                             {copiedAll ? (
                               <>
-                                <Check className="w-5 h-5" aria-hidden="true" />
+                                <Check className={HINT_ICON} aria-hidden="true" />
                                 <span>Copied all {result.gifts.length}</span>
                               </>
                             ) : (
                               <>
-                                <Copy className="w-5 h-5" aria-hidden="true" />
-                                <span>Copy all ideas &amp; tags</span>
+                                <Copy className={HINT_ICON} aria-hidden="true" />
+                                <span>Copy ideas &amp; tags</span>
                               </>
                             )}
                           </button>
@@ -1965,20 +1969,21 @@ export default function App() {
                             type="button"
                             disabled={isGeneratingHint}
                             onClick={() => void handleDropHint(result.gifts)}
-                            className={btn('gold', 'lg')}
+                            className={`${btn('gold', 'md')} w-full`}
                           >
                             {isGeneratingHint ? (
                               <>
-                                <RefreshCw className="w-5 h-5 animate-spin" aria-hidden="true" />
+                                <RefreshCw className={`${HINT_ICON} animate-spin`} aria-hidden="true" />
                                 <span>Writing hint...</span>
                               </>
                             ) : (
                               <>
-                                <MessageCircle className="w-5 h-5" aria-hidden="true" />
+                                <MessageCircle className={HINT_ICON} aria-hidden="true" />
                                 <span>Drop a sneaky hint</span>
                               </>
                             )}
                           </button>
+                        </div>
                         </div>
 
                         {hintMessage && (

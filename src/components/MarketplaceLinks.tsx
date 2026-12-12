@@ -4,7 +4,14 @@ import { apiHeaders, auth } from '../firebase';
 import type { GiftLinksResponse, MarketplaceListing } from '../types';
 import { alertClass, btn, eyebrowClass } from '../ui';
 
-const MARKETPLACE_CACHE_KEY = 'santa_marketplace_cache_v2';
+// v3: entries saved before the stricter photo matching are dropped.
+const MARKETPLACE_CACHE_KEY = 'santa_marketplace_cache_v3';
+
+try {
+  window.localStorage.removeItem('santa_marketplace_cache_v2');
+} catch {
+  // Storage unavailable: nothing to clean up.
+}
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const EMPTY_CACHE_TTL_MS = 15 * 60 * 1000;
 
@@ -69,47 +76,56 @@ function writePersistentMarketplaceCache(
   }
 }
 
-function tokenizeTitle(text: string): string[] {
-  return text
+// Words that say nothing about which product it is.
+const STOP_WORDS = new Set([
+  'and', 'the', 'for', 'with', 'from', 'your', 'you', 'set', 'kit', 'pack', 'gift', 'gifts',
+  'new', 'one', 'two', 'per', 'via', 'mini', 'large', 'small', 'premium', 'personalised',
+  'personalized', 'custom',
+]);
+
+/** Distinct key words of a title, lowercased, plural "s" dropped. */
+function keyWords(text: string): Set<string> {
+  const words = text
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+  return new Set(words);
+}
+
+/** Share of the gift's key words that appear in a listing title (0 to 1). */
+export function titleMatchScore(giftTitle: string, listingTitle: string): number {
+  const giftWords = keyWords(giftTitle);
+  if (giftWords.size === 0) return 0;
+  const listingWords = keyWords(listingTitle);
+  let matches = 0;
+  for (const w of giftWords) if (listingWords.has(w)) matches += 1;
+  return matches / giftWords.size;
+}
+
+/** A listing's photo counts as the gift's only if its title shares at least half the key words. */
+const PHOTO_MATCH_THRESHOLD = 0.5;
+
+/** Best-matching listing photo for a gift, or null so the card shows the present icon. */
+export function pickGiftPhoto(listings: MarketplaceListing[] | undefined, giftTitle: string): string | null {
+  if (!listings || listings.length === 0) return null;
+  let best: { url: string; score: number } | null = null;
+  for (const item of listings) {
+    if (!isSafeExternalUrl(item.thumbnail)) continue;
+    const score = titleMatchScore(giftTitle, item.title);
+    if (score >= PHOTO_MATCH_THRESHOLD && (!best || score > best.score)) {
+      best = { url: item.thumbnail, score };
+    }
+  }
+  return best?.url ?? null;
 }
 
 export function getCachedThumbnailForGift(
   cache: Record<string, MarketplaceListing[]>,
   giftTitle: string
 ): string | null {
-  const normalized = giftTitle.trim().toLowerCase();
-  const list = cache[normalized];
-  if (!list || list.length === 0) return null;
-
-  const withThumb = list.filter((item) => isSafeExternalUrl(item.thumbnail));
-  if (withThumb.length === 0) return null;
-
-  const queryWords = new Set(tokenizeTitle(giftTitle));
-  if (queryWords.size === 0) {
-    return withThumb[0].thumbnail ?? null;
-  }
-
-  let bestItem = withThumb[0];
-  let bestScore = -1;
-
-  for (const item of withThumb) {
-    const itemWords = tokenizeTitle(item.title);
-    let matches = 0;
-    for (const w of itemWords) {
-      if (queryWords.has(w)) matches += 1;
-    }
-    const score = matches / Math.max(1, queryWords.size);
-    if (score > bestScore) {
-      bestScore = score;
-      bestItem = item;
-    }
-  }
-
-  return bestItem.thumbnail ?? null;
+  return pickGiftPhoto(cache[giftTitle.trim().toLowerCase()], giftTitle);
 }
 
 export function useMarketplaceSearch() {

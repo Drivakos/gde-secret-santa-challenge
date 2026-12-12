@@ -681,12 +681,10 @@ async function startServer() {
             : []),
         ];
 
-        let firstThumb: string | null = null;
         let firstTitle: string | null = null;
         let firstImmersiveToken: string | null = null;
 
         for (const item of rawShopping) {
-          if (!firstThumb) firstThumb = sanitizeHttpUrl(item.thumbnail);
           if (!firstTitle && typeof item.title === 'string' && item.title.trim()) {
             firstTitle = item.title.trim();
           }
@@ -748,7 +746,7 @@ async function startServer() {
           })
           .filter((item): item is NonNullable<typeof item> => item !== null);
 
-        return { directListings, firstThumb, firstTitle, firstImmersiveToken };
+        return { directListings, firstTitle, firstImmersiveToken };
       }
 
       const fetchAndCache = async (): Promise<CachedGiftLinksEntry> => {
@@ -811,10 +809,10 @@ async function startServer() {
               immersivePayload.product_results.title.trim()
                 ? immersivePayload.product_results.title.trim()
                 : meta.firstTitle || query;
-            const productThumb =
-              (Array.isArray(immersivePayload.product_results?.thumbnails)
-                ? sanitizeHttpUrl(immersivePayload.product_results.thumbnails[0])
-                : null) || meta.firstThumb;
+            // Only the product page's own photo: never borrow another listing's image.
+            const productThumb = Array.isArray(immersivePayload.product_results?.thumbnails)
+              ? sanitizeHttpUrl(immersivePayload.product_results.thumbnails[0])
+              : null;
             const rawStores = Array.isArray(immersivePayload.product_results?.stores)
               ? immersivePayload.product_results.stores
               : [];
@@ -924,7 +922,7 @@ async function startServer() {
               url,
               priceText: detectedPrice !== null ? `€${detectedPrice}` : null,
               extractedPrice: detectedPrice,
-              thumbnail: sanitizeHttpUrl(item.thumbnail) || meta.firstThumb,
+              thumbnail: sanitizeHttpUrl(item.thumbnail),
               rating:
                 typeof detected?.rating === 'number' && Number.isFinite(detected.rating)
                   ? detected.rating

@@ -179,7 +179,9 @@ export function Present({ shape, size = 96 }: { shape: GiftShape; size?: number 
   return (
     <svg width={size} height={(size * 128) / 120} viewBox="0 0 120 128" aria-hidden="true">
       <path d={p.body} fill="var(--color-paper)" stroke="var(--color-ink)" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d={p.ribbon} fill="none" stroke="var(--color-candy)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Ink-outlined gold ribbon so it reads on every panel tint and on the cream box. */}
+      <path d={p.ribbon} fill="none" stroke="var(--color-ink)" strokeWidth="9.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={p.ribbon} fill="none" stroke="var(--color-gold)" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
