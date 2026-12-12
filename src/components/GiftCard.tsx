@@ -26,7 +26,7 @@ interface GiftCardProps {
   market: { open: boolean; onToggle: () => void };
   shopping: { active?: boolean; onClick: () => void };
   wrap: { active?: boolean; onClick: () => void };
-  /** Icon-only remove button in the corner (Gift Vault). */
+  /** Icon-only remove button at the end of the footer row. */
   remove?: { busy: boolean; onClick: () => void };
   dimmed?: boolean;
   /** Marketplace results panel, shown under the card body. */
@@ -71,6 +71,11 @@ export function GiftCard({
   const stamp = STATUS_STAMP[status];
   const selected = Boolean(select?.checked);
   const bought = status === 'bought';
+  const tools = [
+    { key: 'shops', label: 'Find it in the shops', Icon: Store, active: market.open, onClick: market.onToggle },
+    { key: 'list', label: 'Santa’s shopping list', Icon: ShoppingBag, active: Boolean(shopping.active), onClick: shopping.onClick },
+    { key: 'wrap', label: wrap.active ? 'Hide the guide' : 'Wrap it up', Icon: Package, active: Boolean(wrap.active), onClick: wrap.onClick },
+  ];
 
   return (
     <article
@@ -157,48 +162,40 @@ export function GiftCard({
 
           <GiftTagNote message={gift.giftTagMessage} {...tag} />
 
-          <div className={`flex flex-wrap items-center gap-2 ${remove ? 'pr-12' : ''}`}>
-            {primaryAction}
-            <button
-              type="button"
-              aria-pressed={market.open}
-              onClick={market.onToggle}
-              className={btn(market.open ? 'holly' : 'candy', size === 'lg' ? 'md' : 'sm')}
-            >
-              <Store className="w-4 h-4" aria-hidden="true" />
-              <span>Find it in the shops</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={Boolean(shopping.active)}
-              onClick={shopping.onClick}
-              className={btn(shopping.active ? 'holly' : 'outlineCandy', size === 'lg' ? 'md' : 'sm')}
-            >
-              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-              <span>Santa’s shopping list</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={Boolean(wrap.active)}
-              onClick={wrap.onClick}
-              className={btn(wrap.active ? 'holly' : 'outline', size === 'lg' ? 'md' : 'sm')}
-            >
-              <Package className="w-4 h-4" aria-hidden="true" />
-              <span>{wrap.active ? 'Hide the guide' : 'Wrap it up'}</span>
-            </button>
+          <div role="group" aria-label="Gift tools" className="grid grid-cols-3 gap-2">
+            {tools.map(({ key, label, Icon, active, onClick }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={onClick}
+                className={`flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-2 py-2 text-center text-sm font-bold leading-tight transition-colors cursor-pointer ${
+                  active
+                    ? 'border-holly bg-holly text-paper'
+                    : 'border-paper-line bg-field text-holly hover:border-holly-line hover:bg-holly-soft'
+                }`}
+              >
+                <Icon className="w-5 h-5" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
 
-          {remove && (
-            <button
-              type="button"
-              disabled={remove.busy}
-              onClick={remove.onClick}
-              aria-label={`Remove ${gift.title}`}
-              className="absolute bottom-5 right-5 flex h-10 w-10 items-center justify-center rounded-full border-2 border-paper-line bg-field text-candy-dark transition-colors hover:bg-candy-soft disabled:opacity-55 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )}
+          <div className="flex items-center justify-between gap-3 border-t-2 border-dashed border-paper-line pt-3.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">{primaryAction}</div>
+            {remove && (
+              <button
+                type="button"
+                disabled={remove.busy}
+                onClick={remove.onClick}
+                aria-label={`Take ${gift.title} out of the Vault`}
+                title="Take out of the Vault"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-paper-line bg-field text-candy-dark transition-colors hover:border-candy-line hover:bg-candy-soft disabled:opacity-55 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

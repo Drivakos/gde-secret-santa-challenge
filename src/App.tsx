@@ -1869,21 +1869,10 @@ export default function App() {
                               }}
                               primaryAction={
                                 savedRecord ? (
-                                  <>
-                                    <span className={`${btn('holly')} cursor-default`}>
-                                      <Check className="w-4 h-4" aria-hidden="true" />
-                                      <span>Tucked in the Vault</span>
-                                    </span>
-                                    <button
-                                      type="button"
-                                      disabled={isRemovingThis || bulkBusy !== null}
-                                      onClick={() => void handleRemoveGiftFromVault(savedRecord, idx)}
-                                      className={btn('danger')}
-                                    >
-                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                      <span>{isRemovingThis ? 'Removing...' : 'Remove'}</span>
-                                    </button>
-                                  </>
+                                  <span className={`${btn('holly')} cursor-default`}>
+                                    <Check className="w-4 h-4" aria-hidden="true" />
+                                    <span>{isRemovingThis ? 'Taking out...' : 'Tucked in the Vault'}</span>
+                                  </span>
                                 ) : (
                                   <button
                                     type="button"
@@ -1895,6 +1884,14 @@ export default function App() {
                                     <span>{isSavingThis ? 'Tucking in...' : 'Tuck into the Vault'}</span>
                                   </button>
                                 )
+                              }
+                              remove={
+                                savedRecord
+                                  ? {
+                                      busy: isRemovingThis || bulkBusy !== null,
+                                      onClick: () => void handleRemoveGiftFromVault(savedRecord, idx),
+                                    }
+                                  : undefined
                               }
                               market={{
                                 open: isActiveMarket,
