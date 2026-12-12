@@ -40,6 +40,7 @@ import { MatchmakingLoader } from './components/MatchmakingLoader';
 import { PrintableGiftTag } from './components/PrintableGiftTag';
 import { ShoppingList } from './components/ShoppingList';
 import { SnowArtifacts } from './components/SnowArtifacts';
+import { ScrollSleigh } from './components/ScrollSleigh';
 import { WrappingTimer } from './components/WrappingTimer';
 import { apiHeaders, auth, googleProvider } from './firebase';
 import { alertClass, btn, eyebrowClass, fieldClass, labelClass, pinePanelClass } from './ui';
@@ -1371,6 +1372,7 @@ const VIBE_ICONS: Record<GiftVibe, typeof Wrench> = {
     <>
       <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-night text-paper print:hidden">
         <SnowArtifacts />
+        <ScrollSleigh />
 
         <AppHeader
           activeView={activeView}
