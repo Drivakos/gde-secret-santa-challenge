@@ -1,9 +1,12 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type RequestHandler } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { initializeApp as initializeAdminApp } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -96,9 +99,34 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
   return { status: 500, message };
 }
 
+// Only the project id is needed to verify Firebase ID tokens; no service account.
+const firebaseConfig = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf8')
+) as { projectId: string };
+const adminAuth = getAdminAuth(initializeAdminApp({ projectId: firebaseConfig.projectId }));
+
+const SIGN_IN_REQUIRED = 'Please sign in with Google to use the gift concierge.';
+
+// Paid APIs (Gemini, SerpApi) are only for signed-in users.
+const requireAuth: RequestHandler = async (req, res, next) => {
+  const header = req.headers.authorization ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) {
+    res.status(401).json({ code: 'AUTH_REQUIRED', error: SIGN_IN_REQUIRED });
+    return;
+  }
+  try {
+    await adminAuth.verifyIdToken(token);
+    next();
+  } catch {
+    res.status(401).json({ code: 'AUTH_REQUIRED', error: SIGN_IN_REQUIRED });
+  }
+};
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+  app.use(['/api/matchmake', '/api/drop-hint', '/api/gift-links'], requireAuth);
 
   app.post('/api/matchmake', async (req, res) => {
     const body = (req.body ?? {}) as MatchmakeRequestBody;

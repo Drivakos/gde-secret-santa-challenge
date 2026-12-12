@@ -8,6 +8,14 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
+/** JSON headers plus the signed-in user's ID token, required by the paid /api routes. */
+export async function apiHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await auth.currentUser?.getIdToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

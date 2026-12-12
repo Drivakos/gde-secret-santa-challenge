@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, RefreshCw, Store, X } from 'lucide-react';
+import { apiHeaders, auth } from '../firebase';
 import type { GiftLinksResponse, MarketplaceListing } from '../types';
 
 const MARKETPLACE_CACHE_KEY = 'santa_marketplace_cache_v2';
@@ -140,7 +141,7 @@ export function useMarketplaceSearch() {
       try {
         const response = await fetch('/api/gift-links', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await apiHeaders(),
           body: JSON.stringify({
             query: title,
             maxPriceEur,
@@ -202,7 +203,8 @@ export function useMarketplaceSearch() {
         setCache((prev) => ({ ...hydrated, ...prev }));
       }
 
-      if (toFetch.length === 0) return;
+      // Guests only see cached listings; live searches need a signed-in user.
+      if (toFetch.length === 0 || !auth.currentUser) return;
 
       for (const entry of toFetch) {
         inFlightRef.current.add(entry.normalized);
@@ -220,7 +222,7 @@ export function useMarketplaceSearch() {
           try {
             const response = await fetch('/api/gift-links', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: await apiHeaders(),
               body: JSON.stringify({
                 query: entry.title,
                 maxPriceEur: entry.maxPriceEur,

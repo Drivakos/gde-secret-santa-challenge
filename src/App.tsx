@@ -33,7 +33,7 @@ import { PrintableGiftTag } from './components/PrintableGiftTag';
 import { ShoppingList } from './components/ShoppingList';
 import { SnowArtifacts } from './components/SnowArtifacts';
 import { WrappingTimer } from './components/WrappingTimer';
-import { auth, googleProvider } from './firebase';
+import { apiHeaders, auth, googleProvider } from './firebase';
 import {
   createRecipient,
   deleteRecipientWithGifts,
@@ -142,23 +142,63 @@ function writeDraftsToStorage(uid: string | null | undefined, drafts: Record<str
   }
 }
 
+const PENDING_FORM_KEY = 'santa_matchmaker_pending_form_v1';
+
+/** Form typed while signed out, kept so it survives sign-in and reloads. */
+function readPendingForm(): MatchmakeFormData | null {
+  try {
+    const raw = window.localStorage.getItem(PENDING_FORM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<MatchmakeFormData>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      recipientName: String(parsed.recipientName ?? ''),
+      age: String(parsed.age ?? ''),
+      hobbies: String(parsed.hobbies ?? ''),
+      budget: Number.isFinite(Number(parsed.budget)) ? Number(parsed.budget) : 25,
+      vibe: VIBE_OPTIONS.some((v) => v.value === parsed.vibe) ? (parsed.vibe as GiftVibe) : 'practical',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePendingForm(form: MatchmakeFormData) {
+  try {
+    window.localStorage.setItem(PENDING_FORM_KEY, JSON.stringify(form));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearPendingForm() {
+  try {
+    window.localStorage.removeItem(PENDING_FORM_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('matchmaker');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
   const [recipients, setRecipients] = useState<RecipientRecord[]>([]);
+  // Latest recipients for async flows that outlive the render they started in (e.g. search right after sign-in).
+  const recipientsRef = useRef<RecipientRecord[] | null>(null);
   const [savedGifts, setSavedGifts] = useState<SavedGiftRecord[]>([]);
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [vaultFilterRecipientId, setVaultFilterRecipientId] = useState<string>('all');
 
   // Matchmaker form state
   const [selectedRecipientId, setSelectedRecipientId] = useState<string>('');
-  const [recipientName, setRecipientName] = useState('');
-  const [age, setAge] = useState('');
-  const [hobbies, setHobbies] = useState('');
-  const [budgetInput, setBudgetInput] = useState('25');
-  const [vibe, setVibe] = useState<GiftVibe>('practical');
+  const [initialPendingForm] = useState(readPendingForm);
+  const [recipientName, setRecipientName] = useState(initialPendingForm?.recipientName ?? '');
+  const [age, setAge] = useState(initialPendingForm?.age ?? '');
+  const [hobbies, setHobbies] = useState(initialPendingForm?.hobbies ?? '');
+  const [budgetInput, setBudgetInput] = useState(String(initialPendingForm?.budget ?? 25));
+  const [vibe, setVibe] = useState<GiftVibe>(initialPendingForm?.vibe ?? 'practical');
 
   const [draftsByPerson, setDraftsByPerson] = useState<Record<string, DraftSession>>(() =>
     readDraftsFromStorage(null)
@@ -215,7 +255,7 @@ export default function App() {
     }
     if (itemsToPrefetch.length === 0) return;
     void prefetchItems(itemsToPrefetch);
-  }, [lastSubmittedBudget, prefetchItems, result?.gifts, savedGifts, selectedRecipientId]);
+  }, [lastSubmittedBudget, prefetchItems, result?.gifts, savedGifts, selectedRecipientId, user?.uid]);
 
   function applyDraftSession(draft: DraftSession) {
     setSelectedRecipientId(draft.recipientId);
@@ -296,6 +336,7 @@ export default function App() {
     const list = Object.values(initialDrafts).sort((a, b) => b.updatedAt - a.updatedAt);
     if (list.length > 0 && !result) {
       applyDraftSession(list[0]);
+      if (initialPendingForm) applyFormData(initialPendingForm);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -308,6 +349,7 @@ export default function App() {
       if (!nextUser) {
         const guestDrafts = readDraftsFromStorage(null);
         setDraftsByPerson(guestDrafts);
+        recipientsRef.current = null;
         setRecipients([]);
         setSavedGifts([]);
         setSelectedRecipientId('');
@@ -320,7 +362,8 @@ export default function App() {
         }
         setDraftsByPerson(mergedDrafts);
         const latest = Object.values(mergedDrafts).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-        if (latest && !result) {
+        // A pending form means the user signed in mid-search: keep what they typed.
+        if (latest && !result && !readPendingForm()) {
           applyDraftSession(latest);
         }
       }
@@ -334,7 +377,10 @@ export default function App() {
 
     const unsubRecipients = subscribeToRecipients(
       user.uid,
-      (list) => setRecipients(list),
+      (list) => {
+        recipientsRef.current = list;
+        setRecipients(list);
+      },
       (err) => setVaultError(err.message)
     );
     const unsubGifts = subscribeToSavedGifts(
@@ -364,6 +410,50 @@ export default function App() {
     await signOut(auth);
   }
 
+  function applyFormData(form: MatchmakeFormData) {
+    setRecipientName(form.recipientName);
+    setAge(form.age);
+    setHobbies(form.hobbies);
+    setBudgetInput(String(form.budget));
+    setVibe(form.vibe);
+  }
+
+  function currentFormData(): MatchmakeFormData {
+    const budget = Number(budgetInput);
+    return {
+      recipientName,
+      age,
+      hobbies,
+      budget: Number.isFinite(budget) ? budget : 25,
+      vibe,
+    };
+  }
+
+  // Keep a guest's typing so it is still there after sign-in or a reload.
+  useEffect(() => {
+    if (!authReady || user) return;
+    writePendingForm(currentFormData());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user, recipientName, age, hobbies, budgetInput, vibe]);
+
+  /** Gemini/SerpApi calls need a signed-in user: saves the form, then opens Google sign-in if needed. */
+  async function ensureSignedIn(): Promise<boolean> {
+    if (auth.currentUser) return true;
+    writePendingForm(currentFormData());
+    try {
+      await signInWithPopup(auth, googleProvider);
+      return true;
+    } catch (err: unknown) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setError('Sign in with Google to get gift ideas. Your answers are saved.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Sign-in could not be completed.');
+      }
+      return false;
+    }
+  }
+
   const parsedBudget = Number(budgetInput);
 
   useEffect(() => {
@@ -375,19 +465,25 @@ export default function App() {
     };
   }, []);
 
+  function validateForm(): string | null {
+    if (!hobbies.trim()) {
+      return 'Add a couple of their hobbies or interests so I can matchmake properly.';
+    }
+    if (!age.trim()) {
+      return 'Pop in their age (or rough age range) to help narrow the picks.';
+    }
+    if (!Number.isFinite(parsedBudget) || parsedBudget < 3 || parsedBudget > 5000) {
+      return 'Please enter a budget between €3 and €5,000.';
+    }
+    return null;
+  }
+
   async function requestMatches(excludeList: string[] = []) {
     setError(null);
 
-    if (!hobbies.trim()) {
-      setError('Add a couple of their hobbies or interests so I can matchmake properly.');
-      return;
-    }
-    if (!age.trim()) {
-      setError('Pop in their age (or rough age range) to help narrow the picks.');
-      return;
-    }
-    if (!Number.isFinite(parsedBudget) || parsedBudget < 3 || parsedBudget > 5000) {
-      setError('Please enter a budget between €3 and €5,000.');
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -473,7 +569,7 @@ export default function App() {
           try {
             const response = await fetch('/api/matchmake', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: await apiHeaders(),
               signal: controller.signal,
               body: JSON.stringify({
                 recipientName: recipientName.trim(),
@@ -574,8 +670,9 @@ export default function App() {
       const nextSeen = [...excludeList, ...nextResult.gifts.map((g) => g.title)];
 
       const cleanName = recipientName.trim();
+      const knownRecipients = recipientsRef.current;
       const selectedMatch = selectedRecipientId
-        ? recipients.find((r) => r.id === selectedRecipientId)
+        ? knownRecipients?.find((r) => r.id === selectedRecipientId)
         : undefined;
       let effectiveRecipientId =
         selectedMatch &&
@@ -584,12 +681,13 @@ export default function App() {
           : '';
 
       if (!effectiveRecipientId && cleanName) {
-        const nameMatch = recipients.find(
+        const nameMatch = knownRecipients?.find(
           (r) => r.name.trim().toLowerCase() === cleanName.toLowerCase()
         );
         if (nameMatch) {
           effectiveRecipientId = nameMatch.id;
-        } else if (auth.currentUser) {
+        } else if (auth.currentUser && knownRecipients) {
+          // Only auto-create once the vault has loaded, so a fresh sign-in can't duplicate a recipient.
           try {
             effectiveRecipientId = await createRecipient(auth.currentUser.uid, {
               name: cleanName,
@@ -620,6 +718,7 @@ export default function App() {
         parsedBudget,
         vibe
       );
+      clearPendingForm();
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
@@ -638,6 +737,7 @@ export default function App() {
   async function rerollOneGift(index: number) {
     if (!result || rerollingIndex !== null || isLoading) return;
     setError(null);
+    if (!(await ensureSignedIn())) return;
 
     const budgetToUse = Number.isFinite(parsedBudget) && parsedBudget >= 3 ? parsedBudget : lastSubmittedBudget;
     const currentTitles = result.gifts.map((g) => g.title);
@@ -647,7 +747,7 @@ export default function App() {
     try {
       const response = await fetch('/api/matchmake', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify({
           recipientName: recipientName.trim(),
           age: age.trim() || 'Adult',
@@ -700,13 +800,23 @@ export default function App() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError(null);
+    // Validate before sign-in so guests aren't sent to Google with an incomplete form.
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    if (!(await ensureSignedIn())) return;
     setSeenTitles([]);
     void requestMatches([]);
   }
 
-  function handleRerollAll() {
+  async function handleRerollAll() {
+    setError(null);
+    if (!(await ensureSignedIn())) return;
     void requestMatches(seenTitles);
   }
 
@@ -992,13 +1102,14 @@ export default function App() {
 
   async function handleDropHint(gifts: GiftIdea[]) {
     setError(null);
+    if (!(await ensureSignedIn())) return;
     setIsGeneratingHint(true);
     setHintCopied(false);
 
     try {
       const response = await fetch('/api/drop-hint', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await apiHeaders(),
         body: JSON.stringify({
           gifts: gifts.map((g) => ({ title: g.title, whyItFits: g.whyItFits })),
           vibe: lastSubmittedVibe,
@@ -1457,10 +1568,17 @@ export default function App() {
                         <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
                         <span>Brewing 3 gift ideas...</span>
                       </>
+                    ) : authReady && !user ? (
+                      <span>Sign in to find gift ideas</span>
                     ) : (
                       <span>Find 3 Gift Ideas</span>
                     )}
                   </button>
+                  {authReady && !user && (
+                    <p className="text-center text-xs text-[#16302B]/70">
+                      We'll keep what you typed.
+                    </p>
+                  )}
                 </form>
               </section>
 
